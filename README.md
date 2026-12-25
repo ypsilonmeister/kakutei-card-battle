@@ -45,6 +45,7 @@ python3 -m http.server 8000
 
 - `engine/`：共有エンジンの submodule（本作による独自フォークなし）
 - `cards.js`：カードデータ、`rules.js`：固有ルール、`game.js`：公開表示への投影と操作の窓口
+- `theme.css`、`assets/ui/`：申告書ふうの色と紙の見た目（`assets/ui/` は仮の SVG）
 - `index.html`、`ui.css`、`ui.js`：描画と操作。効果音・演出を弱くする設定、カード詳細、履歴・終局グラフ
 - `assets/`：カード36種・人物2種・カード裏の独自SVG、外部素材・フォント不要
 - `prototype-rules.md`：試作値、状態遷移、終局優先順。採用済み仕様とは区別
