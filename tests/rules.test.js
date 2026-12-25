@@ -1,0 +1,115 @@
+'use strict';
+const {test}=require('node:test'), assert=require('node:assert/strict');
+const Engine=require('../engine/engine.js'), R=require('../rules'), K=require('../game'), {defs}=require('../cards');
+function fixture(opts={}){
+  const rules=R.makeRules(); Object.assign(rules,opts);
+  // Intentional fixture: no implicit lucky top draw or weather, opening pair retained.
+  rules.initialHand=opts.initialHand??0;rules.deck=opts.deck??[];rules.environmentDeck=opts.environmentDeck??[];
+  const api=Engine.createGame({rules,cardDefs:defs,players:[{id:'taxpayer'}],seed:123});
+  api.start();while(api.currentPhase().id!=='work'&&!api.state.over)api.advancePhase();
+  const game=K.gameFromEngine(api), p=api.currentPlayer();
+  const give=id=>api.giveCard(p.id,id,'hand').uid;
+  const use=id=>{const uid=give(id);const action=id[0]==='G'?'clear':'play';const res=game[action](uid);assert.equal(res.ok,true,res.reason);return uid;};
+  const set=(k,n)=>R.set(api,k,n);const get=k=>R.stat(api,k);
+  return {game,api,p,give,use,set,get,v:()=>game.getView()};
+}
+function walkTo(g,n){for(let i=1;i<n;i++){if(g.getView().choice)g.respond('hold');assert(g.endTurn().ok);}}
+test('cards A–H and Q: all distinct, deck contains every intended definition and every asset key is relative',()=>{
+  assert.equal(Object.keys(defs).length,36);
+  const r=R.makeRules(),ids=new Set([...r.deck,...r.environmentDeck,'C1','A1']);
+  assert.deepEqual(ids,new Set(Object.keys(defs)));
+  for(const [id,c] of Object.entries(defs)){assert.equal(c.art,'assets/cards/'+id+'.svg');assert(c.cost.amount>=0&&c.description&&c.flavor);}
+});
+test('seed determinism, 5-card opening, initial choice, and only public info in live projection',()=>{
+  const a=K.createGame(6),b=K.createGame(6);assert.deepEqual(a.getView(),b.getView());
+  const v=a.getView();assert.equal(v.hand.length,5);assert.equal(v.turn,1);assert.equal(v.days,12);
+  assert(v.hand.some(c=>c.id==='A1'));assert(v.hand.some(c=>c.id==='C1'));
+  assert.equal(v.result,null);assert(!/suspicion|stopUsed|"history"|"risk"/.test(JSON.stringify(v)));assert(!('state' in a));
+  const c=v.hand.find(c=>c.id==='A1');assert(a.play(c.iid).ok);assert(b.play(c.iid).ok);assert.deepEqual(a.getView(),b.getView());
+  // The public copy must not mutate the next read.
+  v.hand.length=0;assert(a.getView().hand.length>0);
+});
+test('one band stop clips an upward overshoot exactly once; negative moves/capping precise',()=>{
+  const f=fixture();f.set('suspicion',28);assert.equal(R.risk(f.api,11),2);assert.equal(f.get('suspicion'),30);assert.equal(f.get('stopUsed'),1);
+  f.set('suspicion',59);assert.equal(R.risk(f.api,9),9);assert.equal(f.get('suspicion'),68);
+  R.risk(f.api,-200);assert.equal(f.get('suspicion'),0);assert.equal(f.get('stopUsed'),1);
+  const exact=fixture();exact.set('suspicion',27);R.risk(exact.api,3);assert.equal(exact.get('suspicion'),30);assert.equal(exact.get('stopUsed'),0);
+  for(const d of Object.values(defs))if(d.risk)assert(d.risk[1]<=15); // 84 never jumps straight to 100.
+});
+test('prior warning before the final band; audit stops all controller actions',()=>{
+  const f=fixture();f.set('refund',23);f.set('stopUsed',1);f.set('suspicion',84);R.risk(f.api,15);
+  assert.equal(f.v().result,null);assert(f.v().signals.at(-1).includes('調査目前'));
+  R.risk(f.api,1);assert.equal(f.v().result.ending,'audit');assert.equal(f.v().result.suspicion,100);assert.deepEqual([f.v().result.refund,f.v().result.refundEstimate],[0,23]);
+  const before=structuredClone(f.v());assert(!f.game.endTurn().ok);assert(!f.game.submit().ok);assert(!f.game.play(f.v().hand[0].iid).ok);assert.deepEqual(f.v(),before);
+});
+test('voluntary deterministic submission / all grades including overlaps / final reveal records actual deltas',()=>{
+  for(const [n,blue,refund,ending] of [[0,0,0,'proper'],[60,0,15,'risky'],[99,0,15,'risky'],[99,0,14,'proper'],[99,1,20,'blue']]){
+    const f=fixture();assert(!f.game.submit().ok);f.set('suspicion',n);f.set('blue',blue);f.set('refund',refund);f.set('progress',100);
+    assert.equal(f.v().result,null);assert(f.v().canSubmit);assert(f.game.submit().ok);const r=f.v().result;
+    assert.equal(r.ending,ending);assert(r.won);assert.equal(r.history.at(-1).value,n);assert.equal(r.suspicion,n);
+  }
+  const f=fixture();f.set('suspicion',29);R.risk(f.api,7);f.set('progress',100);f.game.submit();
+  const h=f.v().result.history.at(-1);assert.deepEqual([h.from,h.to,h.stopped],[29,30,true]);
+});
+test('12-day deadline: incomplete loses, complete sends, last-day outage needs a backup',()=>{
+  for(const [ready,out,guard,ending] of [[0,0,0,'deadline'],[100,0,0,'proper'],[100,1,0,'deadline'],[100,1,1,'proper']]){
+    const f=fixture();walkTo(f.game,12);assert.equal(f.v().days,1);f.set('progress',ready);f.set('outage',out);f.set('eGuard',guard);
+    assert(f.game.endTurn().ok);assert.equal(f.v().result.ending,ending);assert.equal(f.v().turn,12);
+  }
+});
+test('UR keeps band offset rather than resetting, charges 30%, advances and locks all expense cards',()=>{
+  for(const [n,to] of [[0,0],[24,24],[30,1],[54,24],[60,31],[80,50],[85,31],[98,43]]){
+    const f=fixture();f.set('suspicion',n);f.set('refund',90);f.set('energy',10);f.use('F1');
+    assert.equal(f.get('suspicion'),to);assert.equal(f.get('refund'),63);assert.equal(f.get('progress'),30);
+    const a=f.v().hand.find(c=>c.id==='A1');assert(!a.playable);assert.equal(f.game.play(a.iid).ok,false);
+  }
+});
+test('blue requires all 3 kinds, duplicates do not double-count bonus, condition search exactly once',()=>{
+  const f=fixture({deck:['Q1','Q2','Q3','B1']});f.set('energy',20);f.use('C2');
+  assert.equal(f.get('searched'),1);assert.equal(f.v().hand.filter(c=>c.category==='Q').length,1);f.use('C2');assert.equal(f.v().hand.filter(c=>c.category==='Q').length,1);f.use('Q1');f.use('Q1');f.use('Q2');
+  assert(!f.v().blue);assert(!f.game.play(f.give('B4')).ok);f.use('Q3');assert(f.v().blue);assert.equal(f.get('refund'),5);f.use('B4');assert.equal(f.get('refund'),13);f.use('Q3');assert.equal(f.get('refund'),13);
+});
+test('memo, evidence and altered cost take effect only when legal; documents reverse actual expense bump',()=>{
+ const f=fixture();f.set('energy',10);f.set('suspicion',29);f.use('D1');assert.equal(f.get('suspicion'),25);
+ f.use('A6');assert.equal(f.get('suspicion'),30);assert.equal(f.get('lastExpense'),5);f.use('D4');assert.equal(f.get('suspicion'),25);assert(!f.game.play(f.give('D4')).ok);
+ f.set('queue',1);f.set('energy',2);const c=f.v().hand.find(c=>c.id==='C1');assert.equal(c.cost,3);assert(!f.game.play(c.iid).ok);assert.equal(f.get('energy'),2);
+ f.set('energy',3);assert(f.game.play(c.iid).ok);assert.equal(f.get('energy'),0);assert.equal(f.get('progress'),15);
+});
+test('accidents can block or be cleared; B1 resolves G1; G3 halves one eligible organizer; G2 lasts only the draw day',()=>{
+ const f=fixture();f.set('energy',20);const g1=f.give('G1');assert(!f.game.play(g1).ok);assert(f.game.clear(g1).ok);
+ const again=f.give('G1');f.use('B1');assert(!f.v().hand.some(c=>c.iid===again));
+ f.give('G3');f.use('C1');assert.equal(f.get('progress'),7);f.use('C1');assert.equal(f.get('progress'),22);
+ const pwd=f.give('G2');assert(!f.game.clear(pwd).ok);const et=f.give('Q3');assert(!f.game.play(et).ok);
+ f.game.endTurn();assert(!f.v().hand.some(c=>c.iid===pwd));assert(f.game.play(et).ok);
+});
+test('morning event choices block unrelated action and resolve once; end view contains complete risk history',()=>{
+ for(const choice of ['hold','proof']){
+  const f=fixture({initialHand:1,deck:['D1'],environmentDeck:['H2']});assert(f.v().choice);assert.equal(f.v().event.id,'H2');
+  assert(!f.game.endTurn().ok);assert(!f.game.submit().ok);assert(!f.game.play(f.v().hand.find(c=>c.id==='A1').iid).ok);
+  assert(!f.game.respond('other').ok);assert(f.game.respond(choice).ok);assert(!f.game.respond(choice).ok);
+  assert.equal(f.get('suspicion'),choice==='hold'?4:0);assert.equal(f.v().hand.some(c=>c.id==='D1'),choice==='hold');
+ }
+ const f=fixture({environmentDeck:['H3']});assert.equal(f.get('suspicion'),6);
+});
+test('daily refill, capped base energy, ephemeral walk, agency fallback, one-time deduction news and visible-but-not-exact consult',()=>{
+ const f=fixture();f.set('energy',10);f.use('E2');f.game.endTurn();assert.equal(f.get('energyMax'),4);f.game.endTurn();assert.equal(f.get('energyMax'),4);
+ walkTo(f.game,9);assert.equal(f.get('energyMax'),10);assert(f.v().days<=3);f.use('E3');
+ f.set('progress',90);f.set('outage',1);f.use('F2');assert(f.v().canSubmit);
+ f.set('taxNews',1);f.set('energy',15);f.use('B3');f.use('B3');assert.equal(f.get('refund'),9);
+ f.set('suspicion',64);f.use('D3');const t=f.v().signals.at(-1);assert(t.includes('提出依頼'));assert(!t.includes('64'));assert(!f.v().result);
+});
+test('all five outcomes are reachable through public actions alone on the shipped seeded deck',()=>{
+ const {run}=require('../scripts/simulate.cjs');
+ const cases=[[1,'safe','proper'],[4,'blue','blue'],[3,'risk','risky'],[72,'blue','audit'],[6,'safe','deadline']];
+ for(const [seed,strategy,ending] of cases)assert.equal(run(seed,strategy).end,ending);
+});
+test('seven environment cards produce distinct effects, including last-two-days outage',()=>{
+ let f=fixture({environmentDeck:['H1']});assert.equal(f.get('outage'),0);
+ f=fixture({environmentDeck:Array(12).fill('H1')});walkTo(f.game,11);assert.equal(f.v().days,2);assert.equal(f.get('outage'),1);
+ f=fixture({environmentDeck:['H2']});assert.equal(f.v().choice,null);assert.equal(f.get('suspicion'),4);
+ f=fixture({environmentDeck:['H3'],initialHand:1,deck:['D1']});assert.equal(f.get('suspicion'),0);assert(f.v().hand.some(c=>c.id==='D1'));
+ f=fixture({environmentDeck:['H4']});assert.equal(f.get('energy'),4);
+ f=fixture({environmentDeck:['H5']});assert.equal(f.get('taxNews'),1);
+ f=fixture({environmentDeck:['H6']});assert.equal(f.get('energyMax'),1);
+ f=fixture({environmentDeck:['H7']});assert.equal(f.get('queue'),1);
+});
