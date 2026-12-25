@@ -124,7 +124,9 @@
     const amount=card.accident?card.cleanupCost:card.cost;
     body.append(el('p','modal-tip'+(can?'':' error'),can?'現在の精神力 '+view.energy+' ／ 支払うコスト '+(amount??0):why));
     const go=btn(card.accident?'事故を解消する':'この札を発動',()=>act(card.accident?'clear':'play',iid),'action-main','activate');go.disabled=!can;
-    body.append(actions(btn('手札に戻る',close,'action-secondary'),go));
+    const row=actions(btn('手札に戻る',close,'action-secondary'));
+    if(!card.accident){const put=btn('片づける（1日1枚）',()=>act('discard',iid),'action-secondary','discard-card');put.disabled=!card.discardable;row.append(put);}
+    row.append(go);body.append(row);
   }
   function render(prev=null){
     view=game.getView();
@@ -208,7 +210,7 @@
   function rulesDialog(){
     show('help','FIELD MANUAL ／ 遊び方');body.append(hd('申告室の手引き'),el('p','modal-copy','目的は、12日のうちに書類を完成させて提出すること。もう一枚、還付を狙うか。今日のうちに机を離れるか。'));
     for(const [title,line] of [
-      ['一日の仕事','朝の出来事を読み、精神力が足りる札を選んで「発動」。整理札で申告進捗を、経費札・控除札で還付見込みを伸ばす。「ターン終了」で新しい朝と手札を迎えます。'],
+      ['一日の仕事','朝の出来事を読み、精神力が足りる札を選んで「発動」。整理札で申告進捗を、経費札・控除札で還付見込みを伸ばす。使いたくない札は、1日1枚だけ片づけられます（事故札は除く）。「ターン終了」で新しい朝と手札を迎えます。'],
       ['窓口の気配','強く言い切る経費札ほど疑惑を招きます。現在の数値は見えません。届いた通知と根拠札を手がかりにしてください。最終結果で数値と推移を開示します。'],
       ['青色への切替','机の右上に並ぶ条件札を揃えると、白色から青色の申告に切り替わります。手札事故の札も、タップすると解消方法を確認できます。'],
       ['提出と決着','進捗100%で「申告を提出」が使えます。提出時の調査抽選はありません。疑惑が限度に達すると即敗北。最後の日を終える前に、提出可能か確かめてください。']

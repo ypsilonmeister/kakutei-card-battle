@@ -93,6 +93,23 @@
       case 'F2':set(g,'eGuard',1);break;
     }
   }
+  // One non-accident card a day may be put away unused, so a hand full of
+  // expense slips no longer forces the player to gamble or stall.
+  function discardReason(g,card){
+    if(g.state.over)return 'この申告は終了しました';
+    if(stat(g,'inquiry'))return '先に朝のお尋ねに回答してください';
+    if(g.currentPhase().id!=='work')return '作業時間ではありません';
+    if(defs[card.defId].category==='G')return '事故札は片づけられません';
+    if(stat(g,'discardUsed'))return '片づけは1日1枚までです';
+    return '';
+  }
+  function discard(g,uid){
+    const card=hand(g).find(c=>c.uid===uid);
+    if(!card)return 'その札は手札にありません';
+    const why=discardReason(g,card);if(why)return why;
+    take(g,'hand','discard',c=>c.uid===uid);set(g,'discardUsed',1);
+    return '';
+  }
   function remaining(g){return Math.max(0,DAYS-g.state.turn+1);}
   function submitReason(g){
     if(g.state.over)return 'この申告は終了しました';
@@ -128,7 +145,7 @@
       for(let i=0;i<n;i++)(d.category==='H'?environmentDeck:deck).push(d.id);
     }
     const defsR={energy:[0,20],energyMax:[0,10],progress:[0,100],refund:[0,9999],suspicion:[0,100],lastExpense:[0,100]};
-    for(const k of ['submitted','deadline','blue','Q1','Q2','Q3','stopUsed','memo','expenseLock','eGuard','walk','queue','taxNews','outage','inquiry','searched'])defsR[k]=[0,1];
+    for(const k of ['submitted','deadline','blue','Q1','Q2','Q3','stopUsed','memo','expenseLock','eGuard','walk','queue','taxNews','outage','inquiry','searched','discardUsed'])defsR[k]=[0,1];
     return {
       resources:Object.entries(defsR).map(([id,[min,max]])=>({id,min,max,initial:0,scope:'player'})),
       playerZones:['deck','hand','field','discard','buffer'],environmentZones:['deck','discard'],
@@ -141,7 +158,7 @@
         if(g.state.turn===1){g.giveCard(p.id,'C1','hand');g.giveCard(p.id,'A1','hand');}
         else {while(take(g,'hand','discard',c=>c.defId==='G2')){/* one-day accident */}boundedDraw(g,5-hand(g).length);}
         const cap=Math.min(10,g.state.turn+1+stat(g,'walk'));
-        for(const k of ['walk','queue','outage','inquiry','lastExpense'])set(g,k,0);
+        for(const k of ['walk','queue','outage','inquiry','lastExpense','discardUsed'])set(g,k,0);
         set(g,'energyMax',cap);set(g,'energy',cap);
       }},
       winConditions:[
@@ -151,7 +168,7 @@
       ]
     };
   }
-  const lib={makeRules,stat,set,add,band,LABELS,BANDS,DAYS,remaining,risk,nextCost,liveReason,submitReason,evidence,respond};
+  const lib={makeRules,stat,set,add,band,LABELS,BANDS,DAYS,remaining,risk,nextCost,liveReason,submitReason,evidence,respond,discard,discardReason};
   if(typeof module!=='undefined'&&module.exports)module.exports=lib;
   global.KakuteiRules=lib;
 })(typeof window!=='undefined'?window:globalThis);

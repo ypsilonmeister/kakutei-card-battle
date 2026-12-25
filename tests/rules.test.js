@@ -113,3 +113,15 @@ test('seven environment cards produce distinct effects, including last-two-days 
  f=fixture({environmentDeck:['H6']});assert.equal(f.get('energyMax'),1);
  f=fixture({environmentDeck:['H7']});assert.equal(f.get('queue'),1);
 });
+test('one card a day can be put away; accidents, pending inquiry and finished games cannot',()=>{
+ const f=fixture();const a=f.give('A1'),b=f.give('A2'),acc=f.give('G1');
+ assert(!f.game.discard(acc).ok);assert(!f.game.discard(-1).ok);assert(f.game.discard(a).ok);
+ assert(!f.v().hand.some(c=>c.iid===a));assert(!f.game.discard(b).ok);assert(f.v().hand.every(c=>!c.discardable));
+ assert.equal(f.get('suspicion'),0);assert.equal(f.get('energy'),2);assert(f.v().log.some(x=>x.text.includes('片づけた')));
+ f.game.endTurn();assert(f.game.discard(b).ok);
+ const q=fixture({environmentDeck:['H2'],initialHand:1,deck:['D1']});assert(q.v().choice);assert(!q.game.discard(q.v().hand[0].iid).ok);
+});
+test('evidence matters: one band stop still precedes an audit even at the largest expense rise',()=>{
+ for(const d of Object.values(defs))if(d.category==='A')assert(d.risk[0]>=7&&d.risk[1]<=15);
+ const f=fixture();f.set('suspicion',84);R.risk(f.api,15);assert.equal(f.get('suspicion'),85);assert.equal(f.v().result,null);
+});
