@@ -34,6 +34,7 @@
         }else if(e.resource==='blue'&&e.to===1){notice='条件がそろい、青色申告へ切り替わった。';line(t,notice,'blue');}
         else if(e.resource==='expenseLock'&&e.to===1)line(t,'税理士に委任。今後の経費札は使えない。','note');
         else if(e.resource==='searched'&&e.to===1)line(t,'会計ソフトで未取得の青色条件札を1枚探した。','note');
+        else if(e.resource==='discardUsed'&&e.to===1)line(t,'手札を1枚片づけた。','note');
         else if(e.resource==='eGuard'&&e.to===1)line(t,'代行の送信経路を確保。提出時の送信障害を回避。','note');
         else if(e.resource==='inquiry'&&e.from===1&&e.to===0){cause='お尋ねへの回答';line(t,cause,'note');}
       }
@@ -86,7 +87,7 @@
       const hand=p().zones.hand.map(c=>{
         const d=defs[c.defId],reason=R.liveReason(g,c),accident=d.category==='G';
         return {iid:c.uid,id:d.id,name:d.name,category:d.category,rarity:d.rarity,cost:R.nextCost(g,d),
-          description:d.description,flavor:d.flavor,art:d.art,playable:!reason,reason,accident,
+          description:d.description,flavor:d.flavor,art:d.art,playable:!reason,reason,accident,discardable:!R.discardReason(g,c),
           cleanupCost:accident&&d.id!=='G2'?d.cost.amount:null};
       });
       let choice=null;const evidence=R.evidence(g);
@@ -101,6 +102,7 @@
           s('outage')?'本日は送信障害':'',s('eGuard')?'代行送信経路あり':'',s('walk')?'散歩：明日の精神力上限＋1':''].filter(Boolean)};
     }
     return Object.freeze({getView,play:iid=>act(iid,false),clear:iid=>act(iid,true),endTurn,submit,
+      discard:iid=>{const why=R.discard(g,iid);return why?fail(why):{ok:true};},
       respond:id=>{const why=R.respond(g,id);return why?fail(why):{ok:true};}});
   }
   function createGame(seed){

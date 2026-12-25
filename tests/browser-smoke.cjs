@@ -30,6 +30,9 @@ async function issue(p,m,method,arg) {
   if(method==='play'||method==='clear'){
     const c=p.locator(`#hand button[data-iid="${String(arg)}"]`);
     await c.click();assert(await p.locator('#activate').isEnabled(),'legal card action disabled');await p.locator('#activate').click();
+  }else if(method==='discard'){
+    await p.locator(`#hand button[data-iid="${String(arg)}"]`).click();
+    assert(await p.locator('#discard-card').isEnabled(),'discard disabled');await p.locator('#discard-card').click();
   }else if(method==='respond'){
     await p.locator('#choice-'+arg).click();
   }else if(method==='submit'){
@@ -80,6 +83,9 @@ async function safeWin(p,m) {
      await p.locator(`#hand button[data-iid="${c.iid}"]`).click();assert(await p.locator('#modal').isVisible());assert.equal(await p.locator('#activate').isEnabled(),c.playable);await snap(p,`detail-${w}`);await p.locator('#modalClose').click();
      await p.locator('#help').click();assert.match(await p.locator('#modal').textContent(),/架空のカードゲーム/);await p.locator('#modalClose').click();
      await p.locator('#log').click();assert.match(await p.locator('#modal').textContent(),/対戦履歴/);await p.locator('#modalClose').click();
+     await resolveChoice(p,m);
+     await issue(p,m,'discard',m.getView().hand.find(c=>c.discardable).iid);
+     assert(m.getView().hand.every(c=>!c.discardable),'second discard allowed on the same day');
      assert.deepEqual(errors,[]);await p.close();
    }
    {
