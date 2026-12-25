@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja" data-motion="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#162e2b">
+<title>確定申告カードバトル｜申告室 四号卓</title>
+<link rel="stylesheet" href="ui.css">
+<script defer src="engine/engine.js"></script>
+<script defer src="cards.js"></script>
+<script defer src="rules.js"></script>
+<script defer src="game.js"></script>
+<script defer src="ui.js"></script>
+</head>
+<body>
+<main class="desk" id="table" aria-label="確定申告カードバトル 対戦画面">
+  <header class="mast">
+    <div class="brand"><span class="seal" aria-hidden="true">申<br>告</span><div><p class="kicker">申告室 四号卓 <i></i> FILING DESK Nº 04</p><h1>確定申告カードバトル</h1></div></div>
+    <div class="tools">
+      <button type="button" class="tool" id="sound" title="効果音" aria-label="効果音" aria-pressed="true"><span class="tool-icon" aria-hidden="true">♪</span><span class="tool-state">音 ON</span></button>
+      <button type="button" class="tool" id="motion" title="演出を弱くする" aria-label="演出を弱くする" aria-pressed="false"><span class="tool-icon" aria-hidden="true">≈</span><span class="tool-state">演出</span></button>
+      <button type="button" class="tool" id="help" aria-label="遊び方" title="遊び方"><span class="tool-icon serif" aria-hidden="true">?</span><span>遊び方</span></button>
+    </div>
+  </header>
+
+  <section class="dashboard" aria-label="申告状況">
+    <div class="metric progress"><div class="metric-label"><span class="metric-index">01</span>申告進捗</div><div class="metric-number" data-metric="progress"><span id="progress">0</span><small>%</small></div><div class="meter"><i id="progressFill"></i></div></div>
+    <div class="metric"><div class="metric-label"><span class="metric-index">02</span>還付見込み</div><div class="metric-number" data-metric="refund"><span id="refund">0</span><small>点</small></div></div>
+    <div class="metric"><div class="metric-label"><span class="metric-index">03</span>精神力</div><div class="metric-number" data-metric="energy"><span id="energy">0</span><small id="energyMax">/ 0</small></div></div>
+    <div class="metric deadline"><div class="metric-label"><span class="metric-index">04</span>期限まで</div><div class="metric-number" data-metric="days"><span id="days">12</span><small>日</small></div></div>
+  </section>
+
+  <section class="dispatch" aria-label="税務署からの連絡">
+    <div class="dispatch-paper">
+      <div class="dispatch-copy"><div class="dispatch-top"><span class="office-portrait"><img alt="" src="assets/characters/taxoffice.svg"><span>署</span></span><div><p class="paper-kicker">DAILY DISPATCH <span>/</span> 窓口通信</p><p class="office-title">税務署・受付係</p></div></div>
+      <div class="dispatch-middle"><p class="stamp-line"><span class="paper-stamp">受 理</span><span id="eventType">本日の出来事</span></p><h2 id="eventName">窓口の封筒を開いています</h2><p class="dispatch-desc" id="eventDesc"></p></div></div>
+      <div class="dispatch-art"><img id="eventArt" alt=""><span class="plate-label" aria-hidden="true">FIG. <b id="plate">01</b> ／ 通達図版</span></div>
+    </div>
+    <aside class="signals"><p class="section-eyebrow"><i></i> 通知の控え</p><h3>窓口の気配</h3><p class="signal-copy" id="signal" role="status">まだ知らせはありません。</p><div class="signal-foot"><span class="round-mark">秘</span> 数値は終局時に開示</div></aside>
+  </section>
+
+  <section class="stage" aria-label="直近の動き"><div class="stage-turn"><span>TURN</span><b id="turn">01</b></div><div class="stage-copy"><p class="stage-eyebrow">机上の記録</p><p class="headline" id="headline" aria-live="polite">開局の準備中…</p><p class="stage-recent" id="recent"></p></div><button type="button" class="log-link" id="choiceOpen" hidden>返答する</button><button class="log-link" type="button" id="log">履歴 <span aria-hidden="true">↗</span></button></section>
+
+  <section class="workspace" aria-label="プレイヤーの作業机">
+    <div class="player-strip"><span class="portrait"><img src="assets/characters/taxpayer.svg" alt=""><span>私</span></span><div class="player-name"><p class="section-eyebrow">PLAYER 01</p><h3>個人事業主 <span id="filing">白色申告</span></h3></div>
+    <div class="blue-field"><p class="section-eyebrow">青色の準備</p><ul id="blueConditions" aria-label="青色条件札"></ul></div></div>
+    <div class="hand-caption"><h2><span>HAND</span> 手札</h2><p class="card-hint">札を選んで詳細・発動</p><button id="effects" class="effect-open" type="button" hidden></button><p class="piles"><span>山札 <b id="deck">–</b></span><span>捨札 <b id="discard">–</b></span></p></div>
+    <div class="hand" id="hand" aria-label="手札"></div>
+  </section>
+
+  <footer class="actions"><div class="footer-left"><button class="restart" type="button" id="restart"><span aria-hidden="true">↺</span> 最初から</button><span class="solo-label">SOLO · 架空の申告ゲーム</span></div><div class="main-actions"><div class="submit-slot"><span id="submitHint" class="submit-hint"></span><button class="submit" id="submit" type="button" aria-describedby="submitHint">申告を提出</button></div><button class="end" id="end" type="button">ターン終了 <span aria-hidden="true">→</span></button></div></footer>
+</main>
+<div class="delta-layer" id="delta" aria-hidden="true"></div>
+<p class="toast" id="toast" role="status"></p>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modal-shell"><header class="modal-bar"><span id="modalKicker">FILING DESK</span><button class="modal-x" type="button" aria-label="閉じる" id="modalClose">×</button></header><div id="modalBody"></div></div></dialog>
+<noscript>JavaScriptを有効にすると、確定申告カードバトルを遊べます。</noscript>
+</body></html>
