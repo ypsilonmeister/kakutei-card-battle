@@ -1,0 +1,94 @@
+/* 申告書の見た目。ui.css の上に重ねる色・紙の質感だけの層。
+   寸法（余白・高さ・文字サイズ・グリッド）は ui.css のまま変えない。
+   assets/ui/ の画像はすべて仮の SVG。 */
+:root{
+  --form-ink:#33291f;--form-sub:#6b5a48;--form-paper:#fbf6ea;--form-tint:#f1e2d0;
+  --rule:#a4553a;--rule-soft:#a4553a59;--stamp:#b3392b;--wood:#3b2a1f;
+}
+/* 青色に切り替わると、用紙の罫線ごと青くなる */
+body:has(#filing.blue){--form-paper:#f4f8fd;--form-tint:#d9e8f7;--rule:#2a669c;--rule-soft:#2a669c59;--form-sub:#46607a}
+
+body{background-color:var(--wood);background-image:radial-gradient(ellipse at 50% -10%,#8a664533,transparent 60%),url(assets/ui/wood.svg)}
+
+/* 表題 */
+.seal{border-radius:50%;background:var(--stamp);border-color:#e79a7f;box-shadow:inset 0 0 0 2px var(--stamp),inset 0 0 0 3px #f3c3a8;color:#fff3e2}
+.kicker{color:#e6cda0}.kicker i{background:#c9a878}
+.tool,.log-link,.action-secondary{background:#4a382a;border-color:#c9ab7d80}.tool:hover{background:#5d4734}
+
+/* 記入欄：第一表ふうの表組み（架空） */
+.dashboard{color:var(--form-ink);border-color:var(--rule);background:url(assets/ui/form-watermark.svg),var(--form-paper);box-shadow:inset 0 0 0 2px var(--form-paper),inset 0 0 0 3px var(--rule),0 3px 7px #00000066}
+.metric{border-right-color:var(--rule)}
+.metric-label{color:var(--form-ink);background:var(--form-tint);box-shadow:0 1px 0 var(--rule-soft)}
+.metric-index{color:var(--rule);font-weight:700}
+.metric-number{color:var(--form-ink);background:repeating-linear-gradient(90deg,var(--rule-soft) 0 1px,transparent 1px 1ch) bottom/100% 5px no-repeat,linear-gradient(var(--rule-soft),var(--rule-soft)) bottom/100% 1px no-repeat}
+.metric-number small{color:var(--form-sub)}
+.deadline{position:relative}.deadline::after{content:"〆3/15";position:absolute;right:4px;bottom:4px;font:700 8px var(--sans);color:var(--stamp);pointer-events:none}
+.deadline .metric-number{color:#96451f}.deadline.urgent .metric-number{color:var(--stamp)}
+.deadline.urgent .metric-label{background:var(--stamp);color:#fff5ea}.deadline.urgent .metric-index{color:#fff5ea}
+.meter{background:var(--form-tint);box-shadow:0 0 0 1px var(--rule-soft)}.meter i{background:var(--rule)}
+
+/* 税務署からの通知はがき */
+.dispatch-paper{color:var(--form-ink);background:var(--form-paper);border-color:var(--rule);box-shadow:0 3px 7px #00000066,inset 0 0 0 4px var(--form-paper),inset 0 0 0 5px var(--rule-soft)}
+.dispatch-copy{position:relative}
+.dispatch-copy::after{content:"";position:absolute;top:9px;right:9px;width:58px;height:11px;background:url(assets/ui/postal-boxes.svg) center/contain no-repeat;pointer-events:none}
+.paper-kicker,.office-title{color:var(--form-sub)}
+.paper-stamp{color:var(--stamp);border-color:var(--stamp)}
+.dispatch-desc{color:#4c4033}
+.dispatch-art{border-left-color:var(--rule-soft)}
+
+/* 付箋 */
+.signals{color:#3d3216;background:linear-gradient(170deg,#fbeb92,#f1d96a);border-color:#cfae3e;box-shadow:2px 4px 8px #00000066}
+.signals::after{border:0;width:30px;height:30px;top:auto;right:0;bottom:0;background:linear-gradient(315deg,#c9a93c 0 50%,#fff3b4 50%)}
+.signals h3{color:#4a3a10}.signal-copy{color:#3d3216}
+.signals .section-eyebrow{color:#86540f}.section-eyebrow i{background:var(--stamp)}
+.signal-foot{color:#6d5718}.round-mark{border-color:var(--stamp);color:var(--stamp)}
+
+/* 収支メモ（罫線ノート） */
+.stage{color:var(--form-ink);background:repeating-linear-gradient(transparent 0 15px,#4a78a533 15px 16px),var(--form-paper);border-color:var(--rule-soft);border-left-color:var(--stamp)}
+.stage-turn{color:var(--stamp);border-right-color:var(--rule-soft)}
+.stage .stage-eyebrow{color:var(--form-sub)}
+.stage .headline{color:var(--form-ink)}
+.stage[data-tone="warn"]{border-left-color:var(--stamp);background:#fbe4d8}.stage[data-tone="warn"] .headline{color:#93281c}
+.stage .stage-recent{color:var(--form-sub)}
+.stage .log-link{background:var(--form-tint);color:var(--form-ink);border-color:var(--rule-soft)}
+.stage .log-link span{color:var(--stamp)}
+
+/* 作業机と領収書の札 */
+.workspace{background:linear-gradient(160deg,#2c211aee,#221912ee);border-color:#c9ab7d66;box-shadow:inset 0 0 0 4px #00000033}
+.hand-caption{border-top-color:#c9ab7d4d}.card-hint,.piles{color:#d6c7ab}
+.blue-field li{color:#d9ccb4;border-color:#c9ab7d59}.blue-field li.done{background:#245d8f;border-color:#8cc0ea;color:#eef7ff}.blue-field li.done::before{color:#cfe8ff}
+.player-name h3 span{background:#6b533c}
+.effect-open{background:#5a4430}
+.card{--stock:#fffdf6;--card-ink:#2b2620;border-radius:4px 4px 0 0;background:#fffdf6;box-shadow:0 3px 5px #00000080}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--accent)}
+.card::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:4px;pointer-events:none;background:linear-gradient(135deg,transparent 50%,#2a1f17 50%) 0 0/8px 4px repeat-x,linear-gradient(225deg,transparent 50%,#2a1f17 50%) 0 0/8px 4px repeat-x}
+.card-plate{border-style:dashed;background:#f3ead8}
+.card-rule{border-top-style:dashed}
+.stock-tile{background:#2f231a;border-color:#c9ab7d55}.stock-tile span{background:#2a1f17e8}
+
+/* ボタン */
+.submit:not(:disabled){background:var(--stamp);border-color:#f0b09a;color:#fff6ea;box-shadow:inset 0 0 0 2px #ffffff30,0 2px 4px #00000070}
+.submit:disabled{background:#3f3025;border-color:#8b765d70;color:#a8987f}
+.submit-hint{color:#d6c7ab}
+.end{background:var(--form-paper);border-color:#8a6b47;color:var(--form-ink);box-shadow:inset 0 4px 0 var(--stamp),0 2px 4px #00000070}
+.action-main{background:linear-gradient(#c8473a,var(--stamp));border-color:#f0b09a;color:#fff6ea;box-shadow:0 2px 4px #00000050}
+.restart{color:#d6c7ab}.restart:hover{background:#4a382a}.solo-label{color:#bda98a}
+
+/* 書類ダイアログ */
+dialog{background:var(--form-paper);border-color:var(--rule)}
+.modal-bar{background:var(--form-tint);color:var(--form-ink);border-bottom-color:var(--rule)}
+.modal-x{background:var(--form-paper);color:var(--form-ink);border-color:var(--rule-soft)}
+#modalBody{background:url(assets/ui/form-watermark.svg),var(--form-paper)}
+.modal-heading{color:var(--form-ink)}
+.modal-actions .action-secondary{background:var(--form-tint);color:var(--form-ink);border-color:var(--rule-soft)}
+.modal-tip{background:var(--form-tint);border-left-color:var(--rule)}
+.result-banner{position:relative;background:#4a382a;border-color:#c9ab7d}
+.result-banner.fail{background:#6e3426;border-color:#d99b7c}
+.result-banner::after{content:"";position:absolute;right:4px;top:2px;width:46px;height:46px;background:url(assets/ui/stamp-filed.svg) center/contain no-repeat;pointer-events:none}
+.result-banner.fail::after{background-image:url(assets/ui/stamp-closed.svg)}
+.result-stats div{border-color:var(--rule);background:#fffdf6}
+
+@media(max-width:650px){
+  .dispatch-copy::after,.signals::after{display:none}
+  .signals{box-shadow:none}
+}

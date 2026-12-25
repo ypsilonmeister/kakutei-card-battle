@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><title>仮画像：机の木目</title>
+<rect width="240" height="120" fill="#3b2a1f"/>
+<g fill="none" stroke="#5a412d" stroke-width="1.2" opacity=".55">
+<path d="M0 14c40-6 80 6 120 0s80-6 120 0"/><path d="M0 37c30 5 70-5 120 0s90 5 120 0"/><path d="M0 63c50-7 90 4 130 0s70-4 110 0"/><path d="M0 88c35 6 85-6 125 0s80 6 115 0"/><path d="M0 108c60-3 100 4 150 0s60-2 90 0"/></g>
+<path d="M0 50h240M0 100h240" stroke="#281b13" stroke-width="1.5" opacity=".6"/>
+</svg>
