@@ -155,3 +155,26 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
 
 .filing-receipt{margin:12px 0;padding:9px 12px;border-inline-start:3px solid currentColor;background:rgba(110,96,62,.06)}
 .filing-receipt h3{margin:0 0 4px;font-size:1em}.filing-receipt p{margin:3px 0}
+
+/* 収支メモの中だけで切り替える。発動の案内がメーターや手札を覆わない。 */
+#filingBeat{min-width:0}
+.stage-copy:has(#filingBeat .cb-feedback:not([hidden]))>:not(#filingBeat){display:none}
+#filingBeat .cb-feedback{position:static;inset:auto;margin:0;width:100%;max-width:100%}
+#filingBeat .cb-feedback__panel{padding:.2em .45em;gap:1px;box-shadow:none}
+#filingBeat .cb-feedback__title{font-size:.84rem}
+#filingBeat .cb-feedback__detail,#filingBeat .cb-feedback__changes{font-size:.72rem}
+.workspace{grid-template-rows:auto auto auto minmax(0,1fr)}
+.table-states{min-width:0;margin-bottom:3px;max-height:4.6em;overflow:auto;--cb-readout-ink:#f8efdb;color:#f8efdb}
+.tidy-btn{font:600 11px/1.2 var(--sans);background:#4f3828;border:1px solid #bda590;color:#fff7e9;border-radius:3px;padding:4px 6px;white-space:nowrap}
+.tidy-btn:disabled{opacity:.58}
+.tidy-list{display:grid;gap:.45em}.tidy-list button{text-align:start}
+.filing-readout{margin:8px 0;color:var(--form-ink)}
+@media(max-width:650px){
+ .card-hint{display:none}.hand-caption{gap:5px}.stage-copy:has(#filingBeat .cb-feedback:not([hidden])){font-size:11px}
+ #filingBeat .cb-feedback__changes{display:none} /* Detail already gives the wager. Deltas remain in 履歴. */
+}
+.workspace>.player-strip{grid-row:1}.workspace>.table-states{grid-row:2}
+.workspace>.hand-caption{grid-row:3}.workspace>.hand{grid-row:4}
+.filing-readout{--cb-chip-good:#285244;--cb-chip-warning:#793717;--cb-chip-bad:#762e2c;--cb-readout-size:.88rem}
+.signal-entry{min-width:0}#evidenceReceipt{font:600 .68rem/1.25 var(--sans);color:#563f18;margin-top:2px}
+.table-states .cb-readout__effect{font-size:11px}

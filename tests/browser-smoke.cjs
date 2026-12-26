@@ -5,10 +5,21 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const {pathToFileURL} = require('node:url');
+const http = require('node:http');
 const {chromium} = require('playwright');
 const {createGame} = require('../game.js');
-const source=pathToFileURL(path.join(__dirname,'..','index.html')).href;
+let source;
+const root=path.resolve(__dirname,'..');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+// Exercise the Pages entry point over HTTP, including same-origin image preloads.
+const server=http.createServer((req,res)=>{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!file.startsWith(root+path.sep)||!mime[path.extname(file)]||!fs.existsSync(file)){
+    res.writeHead(404);res.end();return;
+  }
+  res.setHeader('Content-Type',mime[path.extname(file)]);fs.createReadStream(file).pipe(res);
+});
 const impact={C1:15,C2:20,C4:15,B2:10,Q1:8,Q2:8,Q3:8,F1:30,F2:10};
 async function start(browser,width,height,seed) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'});
@@ -103,6 +114,7 @@ async function safeWin(p,m) {
  const executablePath=process.env.CHROMIUM_EXECUTABLE;
  const browser=await chromium.launch({headless:true,...(executablePath?{executablePath,args:['--no-sandbox','--disable-dev-shm-usage','--no-zygote']}: {})});
  try {
+   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));source='http://127.0.0.1:'+server.address().port+'/';
    for(const [w,h] of [[390,844],[360,740],[1363,936]]){
      const {page:p,errors,model:m}=await start(browser,w,h,123);
      await resolveChoice(p,m);await checkView(p,m.getView());await layout(p,w,h);await snap(p,`kakutei-${w}`);
@@ -111,7 +123,10 @@ async function safeWin(p,m) {
      await p.locator('#help').click();assert.match(await p.locator('#modal').textContent(),/架空のカードゲーム/);await p.locator('#modalClose').click();
      await p.locator('#log').click();assert.match(await p.locator('#modal').textContent(),/対戦履歴/);await p.locator('#modalClose').click();
      await resolveChoice(p,m);
-     await issue(p,m,'discard',m.getView().hand.find(c=>c.discardable).iid);
+     const item=m.getView().hand.find(c=>c.discardable);await p.locator('#tidy').click();
+     assert.match(await p.locator('#modal').innerText(),/空いた枠は翌朝/);
+     await p.locator('.tidy-list button').filter({hasText:'《'+item.name+'》'}).first().click();
+     assert(m.discard(item.iid).ok);await checkView(p,m.getView());assert(await p.locator('#tidy').isDisabled());
      assert(m.getView().hand.every(c=>!c.discardable),'second discard allowed on the same day');
      assert.deepEqual(errors,[]);await p.close();
    }
@@ -130,6 +145,26 @@ async function safeWin(p,m) {
      const {page:p,errors,model:m}=await start(browser,360,740,123);
      for(let i=0;i<20&&!m.getView().result;i++){await resolveChoice(p,m);await issue(p,m,'endTurn');}
      const r=m.getView().result;assert(r&&!r.won&&r.ending==='deadline');assert.match(await p.locator('#resultSummary').textContent(),/期限切れ/);assert.match(await p.locator('#filingRecap').innerText(),/提出できるタイミングがありません/);await snap(p,'loss-360');console.log('losing browser match: deadline + result history');assert.deepEqual(errors,[]);await p.close();
+   }
+   {
+     const {page:p,errors,model:m}=await start(browser,1363,936,1);const r=await safeWin(p,m);
+     assert.equal(r.ending,'proper');await layout(p,1363,936);assert.deepEqual(errors,[]);await p.close();
+   }
+   // Seed 3: the queue on day 4 expires the following morning.
+   {
+     const {page:p,errors,model:m}=await start(browser,390,844,3);
+     for(let n=1;n<4;n++){await resolveChoice(p,m);await issue(p,m,'endTurn');}
+     const c=m.getView().hand.find(c=>c.id==='C2');assert(c);assert.equal(c.cost,4);
+     assert.match(await p.locator('#publicStates').innerText(),/行列＋1/);
+     const detail=async()=>p.locator('#hand [data-iid="'+c.iid+'"]').click();
+     await detail();assert.match(await p.locator('#modal').innerText(),/基本 3 ＋ 追加 1 ＝ 精神力 4/);
+     await p.locator('#modalClose').click();await issue(p,m,'endTurn');
+     assert.equal(m.getView().hand.find(x=>x.iid===c.iid).cost,3);
+     await detail();assert.match(await p.locator('#modal').innerText(),/追加コストはありません/);
+     await p.locator('#modalClose').click();await issue(p,m,'play',c.iid);
+     await p.locator('#log').click();assert.match(await p.locator('#modal').innerText(),/行列の追加コストを解除/);
+     const loaded=await p.evaluate(()=>new Set(performance.getEntriesByType('resource').map(x=>x.name).filter(x=>x.includes('/assets/cards/')&&x.endsWith('.svg'))).size);
+     assert.equal(loaded,36);assert.deepEqual(errors,[]);await p.close();
    }
    // Repeatable first-filing wager: seed 1 can bank 20 on day 8, but this
    // route plays on and is audited on day 10 with an estimate of 29.
@@ -156,5 +191,5 @@ async function safeWin(p,m) {
      assert.equal(Number(await p.locator('#progress').textContent()),0);
      assert.deepEqual(errors,[]);await p.close();
    }
- }finally{await browser.close();}
+ }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

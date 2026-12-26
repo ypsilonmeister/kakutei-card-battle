@@ -6,12 +6,14 @@
 <meta name="theme-color" content="#3b2a1f">
 <title>確定申告カードバトル｜申告室 四号卓</title>
 <link rel="stylesheet" href="engine/feedback.css">
+<link rel="stylesheet" href="engine/readout.css">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="theme.css">
 <script defer src="engine/engine.js"></script>
 <script defer src="cards.js"></script>
 <script defer src="rules.js"></script>
 <script defer src="game.js"></script>
+<script defer src="engine/readout.js"></script>
 <script defer src="engine/feedback.js"></script>
 <script defer src="filing-moments.js"></script>
 <script defer src="ui.js"></script>
@@ -40,15 +42,16 @@
       <div class="dispatch-middle"><p class="stamp-line"><span class="paper-stamp">親 展</span><span id="eventType">本日の出来事</span></p><h2 id="eventName">窓口の封筒を開いています</h2><p class="dispatch-desc" id="eventDesc"></p></div></div>
       <div class="dispatch-art"><img id="eventArt" alt=""><span class="plate-label" aria-hidden="true">FIG. <b id="plate">01</b> ／ 通達図版</span></div>
     </div>
-    <aside class="signals"><p class="section-eyebrow"><i></i> 通知の控え</p><h3>窓口の気配</h3><p class="signal-copy" id="signal" role="status">まだ知らせはありません。</p><div class="signal-foot"><span class="round-mark">秘</span> 数値は終局時に開示</div></aside>
+    <aside class="signals"><p class="section-eyebrow"><i></i> 通知の控え</p><h3>直近の観測</h3><div class="signal-entry"><p class="signal-copy" id="signal" role="status">まだ知らせはありません。</p><p id="evidenceReceipt" hidden></p></div><div class="signal-foot"><span class="round-mark">秘</span> 直近の観測。現在値ではありません</div></aside>
   </section>
 
-  <section class="stage" aria-label="直近の動き"><div class="stage-turn"><span>日目</span><b id="turn">01</b></div><div class="stage-copy"><p class="stage-eyebrow">収支メモ</p><p class="headline" id="headline" aria-live="polite">開局の準備中…</p><p class="stage-recent" id="recent"></p></div><button type="button" class="log-link" id="choiceOpen" hidden>返答する</button><button class="log-link" type="button" id="log">履歴 <span aria-hidden="true">↗</span></button></section>
+  <section class="stage" aria-label="直近の動き"><div class="stage-turn"><span>日目</span><b id="turn">01</b></div><div class="stage-copy"><div id="filingBeat"></div><p class="stage-eyebrow">収支メモ</p><p class="headline" id="headline" aria-live="polite">開局の準備中…</p><p class="stage-recent" id="recent"></p></div><button type="button" class="log-link" id="choiceOpen" hidden>返答する</button><button class="log-link" type="button" id="log">履歴 <span aria-hidden="true">↗</span></button></section>
 
   <section class="workspace" aria-label="プレイヤーの作業机">
     <div class="player-strip"><span class="portrait"><img src="assets/characters/taxpayer.svg" alt=""><span>私</span></span><div class="player-name"><p class="section-eyebrow">申告者</p><h3>個人事業主 <span id="filing">白色申告</span></h3></div>
     <div class="blue-field"><p class="section-eyebrow">青色の準備</p><ul id="blueConditions" aria-label="青色条件札"></ul></div></div>
-    <div class="hand-caption"><h2><span>HAND</span> 手札</h2><p class="card-hint">札を選んで詳細・発動</p><button id="effects" class="effect-open" type="button" hidden></button><p class="piles"><span>山札 <b id="deck">–</b></span><span>捨札 <b id="discard">–</b></span></p></div>
+    <div class="table-states" id="publicStates" aria-label="机上の効果"></div>
+    <div class="hand-caption"><h2><span>HAND</span> 手札</h2><p class="card-hint">札を選んで詳細・発動</p><button type="button" id="tidy" class="tidy-btn">片づける</button><button id="effects" class="effect-open" type="button" hidden></button><p class="piles"><span>山札 <b id="deck">–</b></span><span>捨札 <b id="discard">–</b></span></p></div>
     <div class="hand" id="hand" aria-label="手札"></div>
   </section>
 
