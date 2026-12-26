@@ -16,13 +16,11 @@
   }
   function preview(g,d,cost){
     const s=k=>R.stat(g,k),has=id=>g.currentPlayer().zones.hand.some(c=>c.defId===id);
-    let prog=d.progress||0, refund=d.refund||0;
-    if(d.category==='C'&&has('G3'))prog=Math.floor(prog/2);
-    if(d.category==='B'&&s('taxNews'))refund++;
+    let {prog,refund}=R.delta(g,d,R.combo(g,d));
     if(d.category==='Q'&&!s('blue')&&['Q1','Q2','Q3'].every(q=>q===d.id||s(q)))refund+=5;
     const change=(label,before,after)=>({label,before,after});
     return [
-      change('精神力',s('energy'),Math.min(20,s('energy')-cost+({E1:1,E3:3}[d.id]||0))),
+      change('精神力',s('energy'),Math.min(20,s('energy')-cost+({E1:1,E3:3,E4:1}[d.id]||0))),
       change('進捗 (%)',s('progress'),Math.min(100,s('progress')+prog+(d.id==='F1'?30:0))),
       change('還付見込み (点)',s('refund'),d.id==='F1'?Math.floor(s('refund')*7/10):Math.min(9999,s('refund')+refund))
     ].filter(c=>c.before!==c.after);
@@ -30,6 +28,8 @@
   function activeEffects(g,eventId){
     const s=k=>R.stat(g,k),has=id=>g.currentPlayer().zones.hand.some(c=>c.defId===id);
     return [
+      [s('indexTab'),'青い見出し','次に新しく満たす青色条件の進捗＋6％。','good'],
+      [s('redTab'),'朱筆の付箋','次の控除の還付＋2。','good'],
       [s('queue'),'行列＋1','今日だけ、整理札の精神力コスト＋1。翌朝に解除。','warning'],
       [s('memo'),'根拠メモ','次の経費札の疑惑上昇を半減。1回使うと消費。','good'],
       [s('taxNews'),'控除＋1','次の控除札の還付＋1。使うまで持ち越し。','good'],
@@ -56,13 +56,16 @@
       } else if(e.type==='play'){
         const d=defs[e.card];activeCard=d;cause=d.name;notice=d.category==='G'?'《'+cause+'》を解決':'《'+cause+'》を使用';
         line(t,notice,'play');
-        if(['D1','D2','D4'].includes(d.id)){lastEvidence=t+'日目：根拠を整理。窓口は未確認';line(t,'《'+cause+'》：根拠を整えた。新しい観測はしていない。','note');}
+        if(['D1','D2','D4','D5'].includes(d.id)){lastEvidence=t+'日目：根拠を整理。窓口は未確認';line(t,'《'+cause+'》：根拠を整えた。新しい観測はしていない。','note');}
         if(d.id==='D3')signal(t,t+'日目の相談：'+R.LABELS[R.band(suspicion)]);
       } else if(e.type==='resource'){
         if(e.resource==='stopUsed'&&e.to===1){stop=true;continue;}
         if(e.resource==='suspicion'){
           history.push({turn:t,from:e.from,to:e.to,value:e.to,label:cause,stopped:stop});stop=false;suspicion=e.to;
           if(e.to<100&&R.band(e.to)>R.band(e.from))signal(t,t+'日目の兆候：'+R.LABELS[R.band(e.to)]);
+        }else if(e.resource.startsWith('receipt_')&&e.to>e.from){
+          const [title,detail]=R.receipts[e.resource.slice(8)];
+          line(t,title+'：'+detail,'combo');
         }else if(names[e.resource]){
           const next=g.state.log[i+1];
           // The engine pays the printed cost immediately before the play entry.
@@ -146,6 +149,7 @@
         return {iid:c.uid,id:d.id,name:d.name,category:d.category,rarity:d.rarity,cost:R.nextCost(g,d),
           description:d.description,flavor:d.flavor,art:d.art,playable:!reason,reason,accident,discardable:!R.discardReason(g,c),
           baseCost:d.cost.amount,pressure:pressure(d),protectedExpense:d.category==='A'&&!!s('memo'),
+          comboNotes:Object.entries(R.combo(g,d)).filter(([,v])=>v).map(([k])=>R.receipts[k][0]),
           forecast:reason?[]:preview(g,d,R.nextCost(g,d)),cleanupCost:accident&&d.id!=='G2'?d.cost.amount:null};
       });
       let choice=null;const evidence=R.evidence(g);
@@ -163,8 +167,8 @@
       discard:after(iid=>{const why=R.discard(g,iid);return why?fail(why):{ok:true};}),
       respond:after(id=>{const why=R.respond(g,id);return why?fail(why):{ok:true};})});
   }
-  function createGame(seed){
-    const g=engine.createGame({seed:seed==null?Math.floor(Math.random()*0xffffffff):seed,rules:R.makeRules(),cardDefs:defs,players:[{id:'taxpayer',name:'申告者'}]});
+  function createGame(seed,pack='desk'){
+    const g=engine.createGame({seed:seed==null?Math.floor(Math.random()*0xffffffff):seed,rules:R.makeRules(pack),cardDefs:defs,players:[{id:'taxpayer',name:'申告者'}]});
     g.start();
     while(!g.state.over&&g.currentPhase().id!=='work')g.advancePhase();
     return gameFromEngine(g);

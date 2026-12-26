@@ -1,7 +1,7 @@
 'use strict';
 // Canned legal-action policies, not human win-rate estimates. Uses only public view.
 const {createGame}=require('../game.js');
-const impact={C1:15,C2:20,C4:15,B2:10,Q1:8,Q2:8,Q3:8,F1:30,F2:10};
+const impact=c=>{const p=c.forecast.find(x=>x.label==='進捗 (%)');return p?p.after-p.before:0;};
 function run(seed,policy){
  const g=createGame(seed);for(let step=0;step<300;step++){
    const v=g.getView();if(v.result)return {end:v.result.ending,turn:v.turn};
@@ -18,11 +18,11 @@ function run(seed,policy){
      if(policy==='risk'&&id==='A6')n+=6;
      if(policy==='audit'&&id==='A6')n+=12;
      if(id==='C2'&&policy==='blue')n+=15;
-     if(v.progress<100)n+=(impact[id]||0)*(policy==='audit'?0.06:1);
+     if(v.progress<100)n+=impact(c)*(policy==='audit'?0.06:1);
      if(id==='F1'&&policy==='blue')n-=60;
      if(c.category==='A'&&policy!=='audit'&&policy!=='risk')n-=6;
      if(c.category==='D'&&policy==='blue'&&v.days>3)n-=2;
-     if(id==='E1'||id==='E2')n+=22;
+     if(id==='E1'||id==='E2'||id==='E4')n+=22;
      n-=c.cost*.5;
      n+=c.category==='B'&&id!=='B4'?1:0;
      if(n>high){high=n;best=c}

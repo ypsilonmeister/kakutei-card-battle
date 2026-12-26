@@ -26,6 +26,6 @@ test('legal public forecasts match settled values across 450 seeded games (inclu
     }
     assert(g.getView().result,'unfinished game: '+seed);
   }
-  assert.equal(ids.size,28); // G2 resolves automatically and has no play forecast.
+  assert.equal(ids.size,34); // G2 resolves automatically and has no play forecast.
   assert.equal(endings.size,5);assert(checked>=10000);
 });

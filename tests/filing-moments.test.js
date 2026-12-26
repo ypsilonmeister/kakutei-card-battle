@@ -25,3 +25,13 @@ test('passing a real payout option for another expense uses actual estimates, ne
   assert.match(describe(a,closed,'play','a').detail,/《文房具》.*還付見込み14点/);
   assert.equal(describe(closed,closed,'play','a'),null);
 });
+test('new moment needs actual public receipt and never supersedes failure',()=>{
+ const {achievement}=require('../filing-moments'),a={...base,log:[],hand:[{id:'B5',iid:'b'},{id:'F1',iid:'f'}]};
+ const b={...a,log:[{kind:'combo',text:'入金を照合：整理札からの加算。'}]};
+ assert.equal(achievement(a,a,'play','b'),null);
+ assert.equal(achievement(a,b,'discard','b'),null);
+ assert.equal(achievement(a,{...b,result:{ending:'audit'}},'play','b'),null);
+ assert.deepEqual(achievement(a,b,'play','b'),{kind:'combo',title:'入金を照合',detail:'整理札からの加算。'});
+ assert.equal(achievement(a,{...a,days:2,progress:100,canSubmit:true},'play','f').kind,'comeback');
+ assert.equal(achievement(a,{...a,days:2,progress:100,canSubmit:false},'play','f'),null);
+});

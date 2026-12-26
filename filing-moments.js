@@ -36,5 +36,15 @@
     if(b.days===1&&a.days>1)return {major:true,tone:'warning',title:'提出期限は今日',detail:b.canSubmit?'提出できる状態です。':'今日の手番を終える前に、提出できるか確認を。',changes:[]};
     return null;
   }
-  return {describe,changes};
+  function achievement(a,b,method,iid){
+    if(method!=='play'||b.result||b.choice)return null;
+    const used=a.hand.find(c=>c.iid===iid);if(!used)return null;
+    const hits=b.log.slice(a.log.length).filter(e=>e.kind==='combo');
+    if(hits.length){const [title,...rest]=hits[0].text.split('：');
+      return {kind:used.id==='A7'?'power':'combo',title:hits.length>1?title+' ＋ '+hits[1].text.split('：')[0]:title,detail:rest.join('：')};}
+    if(used.id==='F1'&&b.progress>a.progress&&b.days<=3&&!a.canSubmit&&b.canSubmit)
+      return {kind:'comeback',title:'閉庁前の駆け込み',detail:'委任で申告書が完成。還付を確定して提出できます。'};
+    return null;
+  }
+  return {describe,changes,achievement};
 });

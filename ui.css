@@ -178,3 +178,8 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
 .filing-readout{--cb-chip-good:#285244;--cb-chip-warning:#793717;--cb-chip-bad:#762e2c;--cb-readout-size:.88rem}
 .signal-entry{min-width:0}#evidenceReceipt{font:600 .68rem/1.25 var(--sans);color:#563f18;margin-top:2px}
 .table-states .cb-readout__effect{font-size:11px}
+/* Ink-stamp ribbon replaces the receipt in its own row, never the gauge or the hand. */
+.stage-copy:has(#deskMoment .cb-moment:not([hidden]))>:not(#deskMoment){display:none}
+#deskMoment .cb-moment{--cb-moment-bg:#293c31;--cb-moment-ink:#fff3d7;--cb-moment-combo:#e4bc72;--cb-moment-comeback:#a4ceb2;--cb-moment-power:#ecae8b;border-radius:2px;}
+#deskMoment .cb-moment__title{font-family:serif}
+@media(max-width:650px){#deskMoment .cb-moment{gap:.28rem;padding:.2rem .35rem}#deskMoment .cb-moment__kind{font-size:.61rem}#deskMoment .cb-moment__detail{font-size:.65rem}}

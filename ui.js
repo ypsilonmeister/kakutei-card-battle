@@ -25,6 +25,8 @@
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   function reduced(){return motion==='low'||(motion==='system'&&mq.matches);}
   const feedback = CardBattleFeedback.create({motion:()=>!reduced(),host:$('filingBeat')});
+  const moments=CardBattleMoment.create({host:$('deskMoment'),motion:()=>!reduced()});
+  const pack=new URLSearchParams(location.search).get('pack')==='classic'?'classic':'desk';
   function prefs(){
     doc.documentElement.dataset.motion = reduced()?'reduced':'normal';
     $('sound').setAttribute('aria-pressed',String(sound));
@@ -97,7 +99,7 @@
     b.dataset.playable=String(!!card.playable);b.dataset.cat=card.category||'';b.dataset.rarity=card.rarity||'';
     b.setAttribute('aria-label',card.name+'、'+(categories[card.category]||'')+'札。'+(card.playable?'詳細と操作':'詳細：'+(card.reason||'今は使えません')));
     const top=el('span','card-top');
-    top.append(el('span','category',categories[card.category]||'札'),el('span','rarity',card.rarity||''));
+    top.append(el('span','category',categories[card.category]||'札'),el('span','rarity',card.playable&&card.comboNotes.length?'連携可':card.rarity||''));
     const plate=el('span','card-plate'), img=el('img');img.alt='';img.draggable=false;
     renderImg(img,safePath(card.id));
     plate.append(img);
@@ -121,6 +123,7 @@
     body.append(el('p','modal-sub','FILE '+card.id),title,badges,detailArt(card.id),el('p','modal-copy',card.description||''));
     const readout=el('div','filing-readout');body.append(readout);
     const notes=[];
+    if(card.comboNotes.length)notes.push('条件成立：'+card.comboNotes.join('・')+'。上限で増えない分は加算されません。');
     if(card.pressure)notes.push('この札の疑われやすさ：'+card.pressure+'（札自体の目安。現在の疑惑度ではありません）');
     const observed=view.signals.at(-1);
     if(card.pressure&&observed?.endsWith('調査目前の空気'))notes.push('直近の知らせは「調査目前」。この札で調査に至る可能性があります。現在値は未確認です。');
@@ -203,9 +206,11 @@
         if(entry){set('recent',entry);$('recent').title=entry;}
       }
       // A deliberate new action supersedes a previous invitation to bank a particular amount.
-      feedback.clear();
+      feedback.clear();moments.clear();
+      const receipt=KakuteiMoments.achievement(previous,view,method,arg);
       if(view.result){closingBeat=beat;resultDialog();}
       else if(view.choice)choiceDialog();
+      else if(receipt&&pack==='desk'&&(receipt.kind==='comeback'||!beat||!beat.major))moments.show(receipt);
       else if(beat)feedback.show(beat);
     }catch(e){console.error('Failed to resolve action',e);close();notify('操作を反映できませんでした。履歴を確認してください。');}
     finally{actionLock=false;}
@@ -241,6 +246,7 @@
     show('help','FIELD MANUAL ／ 遊び方');body.append(hd('申告室の手引き'),el('p','modal-copy','目的は、12日のうちに書類を完成させて提出すること。もう一枚、還付を狙うか。今日のうちに机を離れるか。'));
     for(const [title,line] of [
       ['一日の仕事','朝の出来事を読み、精神力が足りる札を選んで「発動」。整理札で申告進捗を、経費札・控除札で還付見込みを伸ばす。使いたくない札は、1日1枚だけ片づけられます（事故札は除く）。手札は5枚まで。使わず残した札は持ち越し、翌朝は空いた枠だけ補充します。精神力の右側は朝の回復基準で、時短札などの臨時加算は基準を超えて使えます。'],
+      ...(pack==='desk'?[['文具六景','同じ山札枚数に6種類の新札が入ります。例：整理の直後に《入金通知の突き合わせ》、その直後に《見開きの検算》。片づけは発動に含まず、札の順番は翌朝リセット。付箋や見出しは日をまたいで残ります。']]:[]),
       ['窓口の気配','強く言い切る経費札ほど疑惑を招きます。現在の数値は見えません。届いた通知と根拠札を手がかりにしてください。最終結果で数値と推移を開示します。'],
       ['青色への切替','机の右上に並ぶ条件札を揃えると、白色から青色の申告に切り替わります。手札事故の札も、タップすると解消方法を確認できます。'],
       ['提出と決着','進捗100%で「申告を提出」が使えます。提出時の調査抽選はありません。疑惑が限度に達すると即敗北。最後の日を終える前に、提出可能か確かめてください。']
@@ -298,7 +304,7 @@
   }
   function newGame(){
     try{
-      game=window.Kakutei.createGame(nowSeed());closingBeat=null;feedback.clear();close();
+      game=window.Kakutei.createGame(nowSeed(),pack);moments.clear();closingBeat=null;feedback.clear();close();
       // close events are queued: remove the previous return's private recap
       // before painting the first turn, not on the next browser frame.
       body.replaceChildren();render();
