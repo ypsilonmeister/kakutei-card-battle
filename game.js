@@ -51,6 +51,16 @@
       if(g.currentPhase().id!=='work')return '作業時間ではありません';
       return '';
     }
+    // A result-only receipt. Sample after the entire card/morning has settled,
+    // at a real decision boundary, never when painting/reading the board.
+    function rememberFiling(){
+      if(s('firstFilingDay')||R.submitReason(g))return;
+      R.set(g,'firstFilingRefund',s('refund'));
+      R.set(g,'firstFilingDay',g.state.turn);
+    }
+    function after(command){
+      return (...args)=>{const out=command(...args);if(out.ok)rememberFiling();return out;};
+    }
     function act(iid,clear){
       const no=canAct();if(no)return fail(no);
       const c=p().zones.hand.find(k=>k.uid===iid);if(!c)return fail('その札は手札にありません');
@@ -59,7 +69,8 @@
       return g.playCard(p().id,c.uid);
     }
     function submit(){
-      const why=canAct()||R.submitReason(g);if(why)return fail(why);
+      const why=R.submitReason(g);if(why)return fail(why);
+      rememberFiling();
       // No random draw: the ending is a pure function of the final resources.
       R.set(g,'submitted',1);return {ok:true};
     }
@@ -80,7 +91,9 @@
       else if(blue){ending='blue';title='青色完走';reason='三つの条件を満たし、青色で申告を終えた。';won=true;}
       else if(n>=60&&refund>=15){ending='risky';title='ギリギリ踏み倒し';reason='高い疑惑と還付見込みを抱えたまま、調査の前に提出した。';won=true;}
       else{ending='proper';title='適正申告';reason='申告書を提出した。';won=true;}
-      return {ending,title,won,reason,progress:s('progress'),refund:won?refund:0,refundEstimate:refund,score:won?refund:0,blue,suspicion:n,history};
+      const earned=won?refund:0,day=s('firstFilingDay'),first=s('firstFilingRefund');
+      const filingComparison=day?{day,refund:first,difference:earned-first}:null;
+      return {ending,title,won,reason,progress:s('progress'),refund:earned,refundEstimate:refund,score:earned,blue,suspicion:n,history,filingComparison};
     }
     function getView(){
       const t=readLog(g), end=result(t.history), e=defs[t.eventId],sub=R.submitReason(g);
@@ -101,9 +114,10 @@
           s('taxNews')?'制度改正：次の控除で還付＋1':'',s('queue')?'行列：今日の整理コスト＋1':'',
           s('outage')?'本日は送信障害':'',s('eGuard')?'代行送信経路あり':'',s('walk')?'散歩：明日の精神力上限＋1':''].filter(Boolean)};
     }
-    return Object.freeze({getView,play:iid=>act(iid,false),clear:iid=>act(iid,true),endTurn,submit,
-      discard:iid=>{const why=R.discard(g,iid);return why?fail(why):{ok:true};},
-      respond:id=>{const why=R.respond(g,id);return why?fail(why):{ok:true};}});
+    rememberFiling();
+    return Object.freeze({getView,play:after(iid=>act(iid,false)),clear:after(iid=>act(iid,true)),endTurn:after(endTurn),submit,
+      discard:after(iid=>{const why=R.discard(g,iid);return why?fail(why):{ok:true};}),
+      respond:after(id=>{const why=R.respond(g,id);return why?fail(why):{ok:true};})});
   }
   function createGame(seed){
     const g=engine.createGame({seed:seed==null?Math.floor(Math.random()*0xffffffff):seed,rules:R.makeRules(),cardDefs:defs,players:[{id:'taxpayer',name:'申告者'}]});

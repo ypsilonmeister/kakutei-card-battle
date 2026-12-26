@@ -23,7 +23,7 @@ async function checkView(p,v) {
   const cards=await p.locator('#hand button[data-iid]').evaluateAll(a=>a.map(x=>x.dataset.iid));
   assert.deepEqual(cards,v.hand.map(c=>String(c.iid)),'hand order/identity mismatch');
   assert.equal(await p.locator('#submit').isEnabled(),!!v.canSubmit&&!v.choice&&!v.result,'submission availability mismatch');
-  if(!v.result){assert.equal(await p.locator('#resultSummary').count(),0,'live numerical reveal must not be mounted');}
+  if(!v.result){assert.equal(await p.locator('#resultSummary, #filingRecap').count(),0,'result-only information must not be mounted');}
 }
 async function issue(p,m,method,arg) {
   const v=m.getView();
@@ -92,6 +92,9 @@ async function safeWin(p,m) {
      const {page:p,errors,model:m}=await start(browser,390,844,1);const r=await safeWin(p,m);
      assert(r.won&&r.ending==='proper',`expected proper filing, got ${r.ending}`);
      assert.match(await p.locator('#resultSummary').textContent(),/最終疑惑度/);assert.match(await p.locator('#resultSummary').textContent(),new RegExp(r.title));
+     assert.deepEqual(r.filingComparison,{day:8,refund:10,difference:0});
+     assert.match(await p.locator('#filingRecap').innerText(),/8日目。あの時点で提出なら10点。/);
+     assert.match(await p.locator('#filingRecap').innerText(),/獲得は10点（差なし）/);
      await snap(p,'win-390');console.log(`winning browser match: ${r.title} (${r.progress}% / refund ${r.refund} / final suspicion ${r.suspicion})`);
      await p.locator('#newGame').click();assert.equal(Number(await p.locator('#days').textContent()),12);assert.equal(Number(await p.locator('#progress').textContent()),0);
      assert.deepEqual(errors,[]);await p.close();
@@ -99,7 +102,31 @@ async function safeWin(p,m) {
    {
      const {page:p,errors,model:m}=await start(browser,360,740,123);
      for(let i=0;i<20&&!m.getView().result;i++){await resolveChoice(p,m);await issue(p,m,'endTurn');}
-     const r=m.getView().result;assert(r&&!r.won&&r.ending==='deadline');assert.match(await p.locator('#resultSummary').textContent(),/期限切れ/);await snap(p,'loss-360');console.log('losing browser match: deadline + result history');assert.deepEqual(errors,[]);await p.close();
+     const r=m.getView().result;assert(r&&!r.won&&r.ending==='deadline');assert.match(await p.locator('#resultSummary').textContent(),/期限切れ/);assert.match(await p.locator('#filingRecap').innerText(),/提出できるタイミングがありません/);await snap(p,'loss-360');console.log('losing browser match: deadline + result history');assert.deepEqual(errors,[]);await p.close();
+   }
+   // Repeatable first-filing wager: seed 1 can bank 20 on day 8, but this
+   // route plays on and is audited on day 10 with an estimate of 29.
+   {
+     const {page:p,errors,model:m}=await start(browser,360,740,1);
+     const days=['A1 -D3','','C4','C1 A1','Q1 Q1 B1 -D3','C1 C1 F2 D1','A3 A5 B3','B2 C1 A1 G1','E2 A1 A4 C4 Q2','E3 E1 E2 A5'];
+     for(const [i,line] of days.entries()){
+       for(const token of line.split(' ').filter(Boolean)){
+         const discard=token.startsWith('-'),id=discard?token.slice(1):token;
+         const c=m.getView().hand.find(c=>c.id===id);assert(c,token);
+         await issue(p,m,discard?'discard':c.accident?'clear':'play',c.iid);
+       }
+       if(i<days.length-1)await issue(p,m,'endTurn');
+     }
+     assert.equal(m.getView().result.ending,'audit');
+     const recap=await p.locator('#filingRecap').innerText();
+     assert.match(recap,/8日目。あの時点で提出なら20点。/);
+     assert.match(recap,/実際の獲得は0点（−20点）/);
+     assert.match(recap,/終了時の還付見込み29点/);
+     await snap(p,'audit-recap-360');
+     await p.locator('#newGame').click();
+     assert.equal(await p.locator('#filingRecap').count(),0);
+     assert.equal(Number(await p.locator('#progress').textContent()),0);
+     assert.deepEqual(errors,[]);await p.close();
    }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

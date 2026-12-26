@@ -114,6 +114,7 @@
   function submitReason(g){
     if(g.state.over)return 'この申告は終了しました';
     if(stat(g,'inquiry'))return '先に朝のお尋ねに回答してください';
+    if(g.currentPhase().id!=='work')return '作業時間ではありません';
     if(stat(g,'progress')<100)return '進捗100％で提出できます';
     if(stat(g,'outage')&&!stat(g,'eGuard'))return '今日は送信障害。e-Tax代行送信で回避できます';
     return '';
@@ -144,7 +145,7 @@
       const n=d.copies-(d.id==='C1'||d.id==='A1'?1:0);
       for(let i=0;i<n;i++)(d.category==='H'?environmentDeck:deck).push(d.id);
     }
-    const defsR={energy:[0,20],energyMax:[0,10],progress:[0,100],refund:[0,9999],suspicion:[0,100],lastExpense:[0,100]};
+    const defsR={energy:[0,20],energyMax:[0,10],progress:[0,100],refund:[0,9999],firstFilingDay:[0,DAYS],firstFilingRefund:[0,9999],suspicion:[0,100],lastExpense:[0,100]};
     for(const k of ['submitted','deadline','blue','Q1','Q2','Q3','stopUsed','memo','expenseLock','eGuard','walk','queue','taxNews','outage','inquiry','searched','discardUsed'])defsR[k]=[0,1];
     return {
       resources:Object.entries(defsR).map(([id,[min,max]])=>({id,min,max,initial:0,scope:'player'})),

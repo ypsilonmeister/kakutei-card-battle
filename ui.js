@@ -235,6 +235,18 @@
     if(r.reason)summary.append(el('p','modal-copy',r.reason));
     const stats=el('div','result-stats');for(const [label,value] of [['進捗',n(r.progress)+'%'],['還付',n(r.refund)+'点'],['最終疑惑度',r.suspicion??'–']]){const box=el('div');box.append(el('small','',label),el('b','',value));stats.append(box);}
     summary.append(stats,el('p','modal-tip',(r.blue?'青色':'白色')+'申告 ／ 最終日：第'+view.turn+'ターン。下の記録で、机上では見えなかった変化を確認できます。'));
+    const comp=r.filingComparison;
+    const receipt=el('section','filing-receipt');receipt.id='filingRecap';
+    receipt.append(el('h3','','提出のタイミング'));
+    if(comp){
+      const change=comp.difference===0?'差なし':(comp.difference>0?'＋':'−')+Math.abs(comp.difference)+'点';
+      receipt.append(el('p','','最初に提出できたのは'+comp.day+'日目。あの時点で提出なら'+comp.refund+'点。'),
+        el('p','','実際の獲得は'+r.refund+'点（'+change+'）。'));
+    }else{
+      receipt.append(el('p','','今回は提出できるタイミングがありませんでした。'));
+    }
+    if(!r.won&&r.refundEstimate>0)receipt.append(el('p','modal-tip','終了時の還付見込み'+r.refundEstimate+'点は獲得点に含まれません。'));
+    summary.append(receipt);
     const chart=el('figure','audit-chart');const cap=el('figcaption','','疑惑度の記録　／　手続き順');chart.append(cap);
     const points=r.history||[];const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 300 70');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');

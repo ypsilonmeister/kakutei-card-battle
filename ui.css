@@ -154,3 +154,6 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
 [hidden]{display:none!important}
 .submit-slot{display:flex;align-items:center;gap:8px;min-width:0}.submit-hint{font-size:10px;color:#c7c9aa;max-width:140px;line-height:1.25}.submit-hint:empty{display:none}
 @media(max-width:650px){.submit-slot{display:grid;gap:2px}.submit-hint{text-align:center;max-width:120px;font-size:9px;line-height:1.1}.main-actions{align-items:flex-end}.effect-open{max-width:75px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+.filing-receipt{margin:12px 0;padding:9px 12px;border-inline-start:3px solid currentColor;background:rgba(110,96,62,.06)}
+.filing-receipt h3{margin:0 0 4px;font-size:1em}.filing-receipt p{margin:3px 0}
