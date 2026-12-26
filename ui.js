@@ -258,7 +258,7 @@
   }
   function submitConfirm(){
     if(!view.canSubmit)return;
-    show('submit','FILE RETURN ／ 提出確認');body.append(hd('この内容で提出する？'),el('p','modal-copy','進捗 '+view.progress+'% ／ 還付見込み '+view.refund+'点 ／ '+(view.blue?'青色':'白色')+'申告。提出後は札を使えません。'),actions(btn('まだ作業する',close,'action-secondary'),btn('提出を確定',()=>act('submit'),'action-main','confirmSubmit')));
+    show('submit','FILE RETURN ／ 提出確認');body.append(hd('この内容で提出する？'),el('p','modal-copy','進捗 '+view.progress+'% ／ 還付見込み '+view.refund+'点 ／ '+(view.blue?'青色':'白色')+'申告。提出後は札を使えません。'),el('p','modal-copy',view.days>1?'期限まであと'+view.days+'日あります。続ければ還付を伸ばせる一方、疑惑が増える札もあります。':'今日が最終日です。'),actions(btn('まだ作業する',close,'action-secondary'),btn('提出を確定',()=>act('submit'),'action-main','confirmSubmit')));
   }
   function finalDayConfirm(){
     show('last','LAST DAY ／ 最終日');body.append(hd('最後の日を終える？'),el('p','modal-copy',view.canSubmit?'申告できる状態です。日を終えるとこの内容で決着します。':(view.submitReason||'いまは提出できません。')+' このまま日を終えると期限切れです。'),actions(btn('机に戻る',close,'action-secondary'),btn('最終日を終える',()=>act('endTurn'),'action-main','confirmEnd')));
