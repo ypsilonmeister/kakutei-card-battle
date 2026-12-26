@@ -6,7 +6,7 @@
   const categories = {A:'経費',B:'控除',C:'整理',D:'根拠',E:'時短',F:'プロ',G:'事故',H:'出来事',Q:'青色'};
   const doc = document, modal = $('modal'), body = $('modalBody');
   let game, view, dialogKind = '', actionLock = false, audio, toastTimer;
-  let opener = null;
+  let opener = null, closingBeat = null;
   const nowSeed = () => {
     const dst = new Uint32Array(1);
     return window.crypto?.getRandomValues ? crypto.getRandomValues(dst)[0] : Date.now() >>> 0;
@@ -24,6 +24,7 @@
   let motion = getPref('motion','system');
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   function reduced(){return motion==='low'||(motion==='system'&&mq.matches);}
+  const feedback = CardBattleFeedback.create({motion:()=>!reduced()});
   function prefs(){
     doc.documentElement.dataset.motion = reduced()?'reduced':'normal';
     $('sound').setAttribute('aria-pressed',String(sound));
@@ -124,6 +125,7 @@
     const amount=card.accident?card.cleanupCost:card.cost;
     body.append(el('p','modal-tip'+(can?'':' error'),can?'現在の精神力 '+view.energy+' ／ 支払うコスト '+(amount??0):why));
     const go=btn(card.accident?'事故を解消する':'この札を発動',()=>act(card.accident?'clear':'play',iid),'action-main','activate');go.disabled=!can;
+    if(can&&view.canSubmit&&card.category==='A')body.append(el('p','modal-tip wager-tip','いま提出すれば還付'+view.refund+'点。もう一枚、経費を計上しますか？'));
     const row=actions(btn('手札に戻る',close,'action-secondary'));
     if(!card.accident){const put=btn('片づける（1日1枚）',()=>act('discard',iid),'action-secondary','discard-card');put.disabled=!card.discardable;row.append(put);}
     row.append(go);body.append(row);
@@ -162,16 +164,7 @@
     $('end').replaceChildren(doc.createTextNode(view.result?'結果を見る':view.days===1?'最終日を終える':'ターン終了'),el('span','',view.result?' ↗':' →'));
     $('end').title=view.days===1?'この日を終えると決着します':'翌日の朝へ進みます';
     $('choiceOpen').hidden=!view.choice||!!view.result;
-    if(prev)showChanges(prev,view);
-  }
-  function showChanges(a,b){
-    const specs=[['progress','進捗','%'],['refund','還付',''],['energy','精神力','']];
-    for(const [key,word,unit] of specs){
-      const diff=n(b[key])-n(a[key]);if(!diff)continue;
-      const p=el('span','delta-pill '+(diff>0?'good':'bad'),word+' '+(diff>0?'+':'')+diff+unit);
-      $('delta').append(p);setTimeout(()=>p.remove(),2500);
-    }
-    if(!reduced()&&a.event!==b.event&&a.turn!==b.turn){
+    if(prev&&!reduced()&&prev.turn!==view.turn){
       const d=doc.querySelector('.dispatch');d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse');
     }
   }
@@ -182,7 +175,17 @@
       const previous=view, out=arg===undefined?game[method]():game[method](arg);
       if(out===false||out?.ok===false){const reason=out?.reason||'いまはこの操作を選べません。';if(modal.open)body.append(el('p','modal-tip error',reason));else notify(reason);return;}
       sfx(method==='endTurn'?'turn':'stamp');close();render(previous);
-      if(view.result)resultDialog();else if(view.choice)choiceDialog();
+      const beat=KakuteiMoments.describe(previous,view,method,arg);
+      // Small effects stay in the ledger; only actual turning points get a stamp.
+      if(!view.result&&!view.choice&&(method==='play'||method==='clear')){
+        const receipt=KakuteiMoments.changes(previous,view).map(c=>c.label+' '+c.before+'→'+c.after).join(' ／ ');
+        if(receipt){set('recent',receipt);$('recent').title=receipt;}
+      }
+      // A deliberate new action supersedes a previous invitation to bank a particular amount.
+      feedback.clear();
+      if(view.result){closingBeat=beat;resultDialog();}
+      else if(view.choice)choiceDialog();
+      else if(beat)feedback.show(beat);
     }catch(e){console.error('Failed to resolve action',e);close();notify('操作を反映できませんでした。履歴を確認してください。');}
     finally{actionLock=false;}
   }
@@ -232,6 +235,7 @@
     show('result','CLOSED FILE ／ 終局記録');
     const summary=el('section','');summary.id='resultSummary';
     const banner=el('div','result-banner'+(r.won?'':' fail'));banner.append(el('p','modal-sub',r.won?'F I L E D　／　提出済':'C L O S E D　／　受付終了'),hd(r.title||r.ending||'申告終了'));summary.append(banner);
+    if(closingBeat){const final=el('p','modal-tip wager-tip');final.id='closingBeat';final.append(el('strong','',closingBeat.title+'：'),doc.createTextNode(closingBeat.detail));summary.append(final);}
     if(r.reason)summary.append(el('p','modal-copy',r.reason));
     const stats=el('div','result-stats');for(const [label,value] of [['進捗',n(r.progress)+'%'],['還付',n(r.refund)+'点'],['最終疑惑度',r.suspicion??'–']]){const box=el('div');box.append(el('small','',label),el('b','',value));stats.append(box);}
     summary.append(stats,el('p','modal-tip',(r.blue?'青色':'白色')+'申告 ／ 最終日：第'+view.turn+'ターン。下の記録で、机上では見えなかった変化を確認できます。'));
@@ -267,7 +271,7 @@
   }
   function newGame(){
     try{
-      game=window.Kakutei.createGame(nowSeed());close();$('delta').replaceChildren();render();
+      game=window.Kakutei.createGame(nowSeed());closingBeat=null;feedback.clear();close();render();
       if(view.choice)choiceDialog();
     }catch(e){
       console.error('Game initialization failed',e);show('error','FILING DESK ／ 読込エラー');body.append(hd('対戦を準備できませんでした'),el('p','modal-copy','ゲームのファイルが揃っているか確認して、ページを再読み込みしてください。'),actions(btn('再読み込み',()=>location.reload())));
