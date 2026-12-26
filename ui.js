@@ -24,7 +24,7 @@
   let motion = getPref('motion','system');
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   function reduced(){return motion==='low'||(motion==='system'&&mq.matches);}
-  const feedback = CardBattleFeedback.create({motion:()=>!reduced()});
+  const feedback = CardBattleFeedback.create({motion:()=>!reduced(),host:$('filingBeat')});
   function prefs(){
     doc.documentElement.dataset.motion = reduced()?'reduced':'normal';
     $('sound').setAttribute('aria-pressed',String(sound));
@@ -60,6 +60,7 @@
   $('sound').onclick=()=>{sound=!sound;savePref('sound',sound?'on':'off');prefs();if(sound)sfx('tap');};
   $('motion').onclick=()=>{motion=reduced()?'normal':'low';savePref('motion',motion);prefs();};
   prefs();
+  CardBattleReadout.preload(Object.values(KakuteiCards.defs).map(d=>d.art));
   function notify(msg) {
     if(!msg)return;set('toast',msg);$('toast').classList.add('show');clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2700);
@@ -102,7 +103,7 @@
     plate.append(img);
     const cost=card.accident?card.cleanupCost:card.cost;
     plate.append(el('span','coin',cost==null?'!':cost));
-    b.append(top,plate,el('span','card-name',card.name),el('span','card-rule',card.description),el('span','card-blazon'));
+    b.append(top,plate,el('span','card-name cb-card-title',card.name),el('span','card-rule',card.description),el('span','card-blazon'));
     b.onclick=()=>{sfx('tap');cardDetail(card.iid);};
     return b;
   }
@@ -118,6 +119,16 @@
       card.accident ? (card.cleanupCost==null?'手札事故':'解消に必要な精神力 '+card.cleanupCost) : '必要な精神力 '+card.cost));
     const can=card.playable&&!view.choice&&!view.result;
     body.append(el('p','modal-sub','FILE '+card.id),title,badges,detailArt(card.id),el('p','modal-copy',card.description||''));
+    const readout=el('div','filing-readout');body.append(readout);
+    const notes=[];
+    if(card.pressure)notes.push('この札の疑われやすさ：'+card.pressure+'（札自体の目安。現在の疑惑度ではありません）');
+    const observed=view.signals.at(-1);
+    if(card.pressure&&observed?.endsWith('調査目前の空気'))notes.push('直近の知らせは「調査目前」。この札で調査に至る可能性があります。現在値は未確認です。');
+    if(card.protectedExpense)notes.push('根拠メモがこの1枚に適用されます。使用後は消費。');
+    if(card.cost!==card.baseCost)notes.push('本日の行列：基本 '+card.baseCost+' ＋ 追加 1 ＝ 精神力 '+card.cost+'。翌朝に解除。');
+    if(card.id==='C2'&&card.cost===card.baseCost)notes.push('現在、行列による追加コストはありません。');
+    if(card.forecast.length)notes.push('数値は発動時の見込みです。');
+    CardBattleReadout.render(readout,{changes:card.forecast,notes});
     if(card.flavor)body.append(el('p','modal-flavor',card.flavor));
     let why=card.reason||'この札は今は使えません。';
     if(view.choice)why='先に窓口への返答を選んでください。';
@@ -133,7 +144,7 @@
   function render(prev=null){
     view=game.getView();
     set('turn',String(view.turn).padStart(2,'0'));set('days',view.days);set('progress',view.progress);set('refund',view.refund);
-    set('energy',view.energy);set('energyMax','/ '+view.energyMax);set('deck',view.deckCount);set('discard',view.discardCount);
+    set('energy',view.energy);set('energyMax','／朝 '+view.energyMax);set('deck',view.deckCount);set('discard',view.discardCount);
     $('progressFill').style.width=Math.min(100,Math.max(0,n(view.progress)))+'%';
     $('days').closest('.deadline').classList.toggle('urgent',view.days<=3);
     set('filing',view.blue?'青色申告':'白色申告');$('filing').classList.toggle('blue',!!view.blue);
@@ -144,13 +155,20 @@
     if(view.event){set('eventName',view.event.name);set('eventDesc',view.event.description);set('plate',String(view.event.id||'').replace(/^H/,'').padStart(2,'0'));renderImg($('eventArt'),safePath(view.event.id));}
     else{set('eventName','窓口が開きました');set('eventDesc','きょうの手札で、申告の準備を進めましょう。');renderImg($('eventArt'),'');}
     const signal=(view.signals||[]).at(-1);set('signal',signal||'まだ知らせはありません。');
+    set('evidenceReceipt',view.lastEvidence||'');$('evidenceReceipt').hidden=!view.lastEvidence;
     const currentLog=(view.log||[]).at(-1);
     const msg=view.result?view.result.title:view.choice?view.choice.title:view.notice||currentLog?.text||'手札を選んで作業開始。';
     set('headline',msg);$('headline').title=msg;
     $('headline').closest('.stage').dataset.tone=view.choice||view.days<=2?'warn':'normal';
     const recap=(view.log||[]).slice(-4).filter(item=>item.text!==msg).slice(-2).map(item=>item.text).join(' ／ ');
     set('recent',recap);$('recent').title=recap;
-    const active=view.effects||[];$('effects').hidden=!active.length;set('effects',(active[0]||'場の効果').split('：')[0]+(active.length>1?' ほか'+(active.length-1):'')+' ↗');$('effects').title=active.join(' ／ ');$('effects').setAttribute('aria-label','有効な効果を確認：'+active.join('、'));
+    $('publicStates').hidden=!view.activeEffects.length;
+    CardBattleReadout.render($('publicStates'),{effects:view.activeEffects.map(x=>({label:x.label,tone:x.tone}))});
+    $('energy').parentElement.title='朝の回復基準 '+view.energyMax+'。入金通知・時短札の臨時加算で、この基準を超えることがあります。';
+    $('tidy').textContent=view.discardUsed?'片づけ済':'片づける';
+    $('tidy').disabled=!!view.choice||!!view.result||!view.hand.some(c=>c.discardable);
+    $('tidy').title='1日1枚、通常札を片づける。空いた枠は翌朝に補充。';
+    const active=view.effects||[];$('effects').hidden=!active.length;set('effects','効果詳細');$('effects').title=active.join(' ／ ');$('effects').setAttribute('aria-label','有効な効果を確認：'+active.join('、'));
     const cards=(view.hand||[]).map(makeCard);
     const stock=el('div','stock-tile');stock.setAttribute('aria-hidden','true');
     const back=el('img');back.alt='';back.src='assets/card-back.svg';
@@ -178,8 +196,11 @@
       const beat=KakuteiMoments.describe(previous,view,method,arg);
       // Small effects stay in the ledger; only actual turning points get a stamp.
       if(!view.result&&!view.choice&&(method==='play'||method==='clear')){
-        const receipt=KakuteiMoments.changes(previous,view).map(c=>c.label+' '+c.before+'→'+c.after).join(' ／ ');
-        if(receipt){set('recent',receipt);$('recent').title=receipt;}
+        const receipt=KakuteiMoments.changes(previous,view).map(c=>CardBattleReadout.formatChange(c)).join(' ／ ');
+        const usedMemo=previous.hand.find(c=>c.iid===arg)?.protectedExpense;
+        const note=usedMemo?'根拠メモを消費：この経費の疑惑上昇を半減':'';
+        const entry=[note,receipt].filter(Boolean).join(' ／ ');
+        if(entry){set('recent',entry);$('recent').title=entry;}
       }
       // A deliberate new action supersedes a previous invitation to bank a particular amount.
       feedback.clear();
@@ -205,15 +226,21 @@
   function showLog(){
     show('log','DESK RECORDS ／ 記録簿');body.append(hd('対戦履歴'),el('p','modal-copy','新しい記録から表示します。'),listLogs(view?.log),actions(btn('机に戻る',close)));
   }
+  function tidyDialog(){
+    show('tidy','DESK ／ 片づけ');body.append(hd('どの札を片づける？'),el('p','modal-copy','1日1枚だけ。選ぶと効果を使わず捨札に送ります。精神力は不要。空いた枠は翌朝、山札から補充します。'));
+    const list=el('div','tidy-list');
+    for(const c of view.hand.filter(c=>c.discardable))list.append(btn('《'+c.name+'》を片づける',()=>act('discard',c.iid),'action-secondary'));
+    body.append(list,actions(btn('何もしないで戻る',close,'action-secondary')));
+  }
   function effectsDialog(){
     show('effects','DESK EFFECTS ／ 状態');body.append(hd('現在の机上の効果'));
-    for(const t of view.effects||[])body.append(el('p','modal-tip',t));
+    const readout=el('div','filing-readout');body.append(readout);CardBattleReadout.render(readout,{effects:view.activeEffects});
     body.append(actions(btn('机に戻る',close)));
   }
   function rulesDialog(){
     show('help','FIELD MANUAL ／ 遊び方');body.append(hd('申告室の手引き'),el('p','modal-copy','目的は、12日のうちに書類を完成させて提出すること。もう一枚、還付を狙うか。今日のうちに机を離れるか。'));
     for(const [title,line] of [
-      ['一日の仕事','朝の出来事を読み、精神力が足りる札を選んで「発動」。整理札で申告進捗を、経費札・控除札で還付見込みを伸ばす。使いたくない札は、1日1枚だけ片づけられます（事故札は除く）。「ターン終了」で新しい朝と手札を迎えます。'],
+      ['一日の仕事','朝の出来事を読み、精神力が足りる札を選んで「発動」。整理札で申告進捗を、経費札・控除札で還付見込みを伸ばす。使いたくない札は、1日1枚だけ片づけられます（事故札は除く）。手札は5枚まで。使わず残した札は持ち越し、翌朝は空いた枠だけ補充します。精神力の右側は朝の回復基準で、時短札などの臨時加算は基準を超えて使えます。'],
       ['窓口の気配','強く言い切る経費札ほど疑惑を招きます。現在の数値は見えません。届いた通知と根拠札を手がかりにしてください。最終結果で数値と推移を開示します。'],
       ['青色への切替','机の右上に並ぶ条件札を揃えると、白色から青色の申告に切り替わります。手札事故の札も、タップすると解消方法を確認できます。'],
       ['提出と決着','進捗100%で「申告を提出」が使えます。提出時の調査抽選はありません。疑惑が限度に達すると即敗北。最後の日を終える前に、提出可能か確かめてください。']
@@ -277,7 +304,7 @@
       console.error('Game initialization failed',e);show('error','FILING DESK ／ 読込エラー');body.append(hd('対戦を準備できませんでした'),el('p','modal-copy','ゲームのファイルが揃っているか確認して、ページを再読み込みしてください。'),actions(btn('再読み込み',()=>location.reload())));
     }
   }
-  $('effects').onclick=effectsDialog;$('help').onclick=rulesDialog;$('log').onclick=showLog;$('restart').onclick=restartConfirm;$('submit').onclick=submitConfirm;$('choiceOpen').onclick=choiceDialog;
+  $('tidy').onclick=tidyDialog;$('effects').onclick=effectsDialog;$('help').onclick=rulesDialog;$('log').onclick=showLog;$('restart').onclick=restartConfirm;$('submit').onclick=submitConfirm;$('choiceOpen').onclick=choiceDialog;
   $('end').onclick=()=>{if(view.result)resultDialog();else if(view.days===1)finalDayConfirm();else act('endTurn');};
   doc.querySelectorAll('.portrait img,.office-portrait img').forEach(img=>{img.onerror=()=>{img.hidden=true;};});
   newGame();

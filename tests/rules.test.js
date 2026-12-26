@@ -176,3 +176,37 @@ test('seed 7: the same opening can bank 10 on day 7 or collect 32 on day 11',()=
       early?[7,'proper',10,{day:7,refund:10,difference:0}]:[11,'risky',32,{day:7,refund:10,difference:22}]);
   }
 });
+test('行列の見積りと請求は同日だけ一致。翌朝に明示的に解除',()=>{
+ const f=fixture();f.set('energy',10);f.set('queue',1);const uid=f.give('C2');
+ const find=(v,id)=>v.hand.find(c=>c.iid===id);
+ const c=find(f.v(),uid);assert.deepEqual([c.baseCost,c.cost],[3,4]);
+ assert(f.v().activeEffects.some(e=>e.label==='行列＋1'));
+ assert.deepEqual(c.forecast.find(d=>d.label==='精神力'),{label:'精神力',before:10,after:6});
+ assert(f.game.play(uid).ok);assert.equal(f.v().energy,6);
+ assert(f.v().log.some(e=>/会計ソフト.*基本コスト：精神力 10 → 7/.test(e.text)));
+ assert(f.v().log.some(e=>e.text==='行列による整理札の追加コスト：精神力 7 → 6'));
+ assert(f.game.endTurn().ok);f.set('energy',10);const id=f.give('C2');
+ assert.equal(find(f.v(),id).cost,3);assert(!f.v().activeEffects.some(e=>e.label==='行列＋1'));
+ assert(f.v().log.some(e=>e.text.includes('行列の追加コストを解除')));
+ assert(f.game.play(id).ok);assert.equal(f.v().energy,7);
+});
+test('公開予測に色あせ半減・次の控除と青色ボーナス・実際の上限を反映',()=>{
+ for(const [id,setup] of [['C2',f=>f.give('G3')],['B2',f=>f.set('taxNews',1)],['Q2',f=>{f.set('Q1',1);f.set('Q3',1)}],['E1',()=>{}],['E3',f=>walkTo(f.game,10)],['F1',()=>{}],['F2',()=>{}]]){
+   const f=fixture();setup(f);f.set('energy',19);f.set('progress',94);f.set('refund',90);
+   const iid=f.give(id),c=f.v().hand.find(c=>c.iid===iid);assert(c.playable);assert(f.game.play(iid).ok);
+   const v=f.v();for(const x of c.forecast)assert.equal(x.after,v[{'精神力':'energy','進捗 (%)':'progress','還付見込み (点)':'refund'}[x.label]],id);
+ }
+});
+test('根拠の手応えは新たな観測ではなく、経費の目安は疑惑の現在値に依存しない',()=>{
+ const values=[];
+ for(const n of [1,16,24]){
+  const f=fixture();f.set('energy',18);f.set('suspicion',n);f.use('D1');
+  let v=f.v(),card=v.hand.find(c=>c.id==='A1');
+  assert.deepEqual(v.signals,[]);assert.match(v.lastEvidence,/根拠を整理.*未確認/);assert(card.protectedExpense);assert.equal(card.pressure,'強行');
+  values.push([card.forecast,card.pressure,v.activeEffects,v.lastEvidence]);
+  assert(f.game.play(card.iid).ok);v=f.v();
+  assert(!v.activeEffects.some(e=>e.label==='根拠メモ'));assert(v.log.some(e=>e.text.includes('根拠メモを消費')));
+  f.use('D3');assert.equal(f.v().lastEvidence,'');assert.match(f.v().signals.at(-1),/相談/);
+ }
+ assert.deepEqual(values[0],values[1]);assert.deepEqual(values[1],values[2]);
+});
