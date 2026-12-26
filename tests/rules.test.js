@@ -125,3 +125,54 @@ test('evidence matters: one band stop still precedes an audit even at the larges
  for(const d of Object.values(defs))if(d.category==='A')assert(d.risk[0]>=7&&d.risk[1]<=15);
  const f=fixture();f.set('suspicion',84);R.risk(f.api,15);assert.equal(f.get('suspicion'),85);assert.equal(f.v().result,null);
 });
+test('first filing records a settled, legal decision without a render and survives another controller',()=>{
+  const f=fixture();f.set('progress',92);f.set('refund',12);f.set('energy',10);f.set('Q1',1);f.set('Q2',1);
+  f.use('Q3'); // both completion and the blue refund bonus must settle first
+  f.use('B4'); // no getView between the two cards
+  const resumed=K.gameFromEngine(f.api);assert(resumed.submit().ok);
+  assert.deepEqual(resumed.getView().result.filingComparison,{day:1,refund:17,difference:8});
+});
+test('complete paperwork alone is not a filing opportunity: phase, outage, inquiry and immediate audit',()=>{
+  const f=fixture({environmentDeck:Array(12).fill('H1')});walkTo(f.game,11);
+  f.set('progress',90);f.set('refund',12);f.use('B2');assert(!f.v().canSubmit);
+  f.game.endTurn();assert(!f.v().canSubmit);f.use('F2');assert(f.v().canSubmit);f.game.endTurn();
+  assert.deepEqual(f.v().result.filingComparison,{day:12,refund:15,difference:0});
+  const phase=fixture();phase.set('progress',100);phase.api.advancePhase();
+  assert(!phase.v().canSubmit);assert(!phase.game.submit().ok);assert.equal(phase.get('firstFilingDay'),0);
+  for(const [response,expected] of [['proof',{day:1,refund:0,difference:0}],['hold',null]]){
+    const q=fixture({initialHand:1,deck:['D1'],environmentDeck:['H2']});
+    q.set('progress',100);q.set('suspicion',99);assert(!q.v().canSubmit);
+    assert(!q.game.submit().ok);assert(q.game.respond(response).ok);
+    if(response==='proof')q.game.submit();else assert.equal(q.v().result.ending,'audit');
+    assert.deepEqual(q.v().result.filingComparison,expected);
+  }
+});
+test('deadline compares to an earlier available filing only; future games do not inherit it',()=>{
+  const f=fixture({environmentDeck:Array(12).fill('H1')});walkTo(f.game,10);
+  f.set('refund',20);f.set('progress',85);f.use('C1');
+  f.game.endTurn();f.game.endTurn();f.game.endTurn();
+  const r=f.v().result;assert.deepEqual([r.ending,r.refundEstimate,r.refund,r.filingComparison],
+    ['deadline',20,0,{day:10,refund:20,difference:-20}]);
+  const other=fixture();walkTo(other.game,12);other.game.endTurn();assert.equal(other.v().result.filingComparison,null);
+});
+test('seed 7: the same opening can bank 10 on day 7 or collect 32 on day 11',()=>{
+  const days=['C1','Q2','C4','C1 A2 D4','C2 Q1','A1 A6 D3','C2 A4 D2 A5 A1','E1 E2 B2 F2 D1','proof A3 A5','A1 B3 E3 G3 -F1'];
+  for(const early of [true,false]){
+    const game=K.createGame(7);
+    for(const day of days){
+      for(const id of day.split(' ')){
+        const v=game.getView();
+        if(id==='proof'){assert(game.respond(id).ok);continue;}
+        const c=v.hand.find(c=>c.id===id.replace(/^-/,''));
+        assert(c,id);assert(game[id[0]==='-'?'discard':c.accident?'clear':'play'](c.iid).ok);
+        if(early&&game.getView().canSubmit)break;
+      }
+      if(early&&game.getView().canSubmit)break;
+      assert(game.endTurn().ok);
+    }
+    assert(game.submit().ok);
+    const v=game.getView(),r=v.result;
+    assert.deepEqual([v.turn,r.ending,r.refund,r.filingComparison],
+      early?[7,'proper',10,{day:7,refund:10,difference:0}]:[11,'risky',32,{day:7,refund:10,difference:22}]);
+  }
+});
