@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3b2a1f">
 <title>確定申告カードバトル｜申告室 四号卓</title>
+<link rel="stylesheet" href="engine/feedback.css">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="theme.css">
 <script defer src="engine/engine.js"></script>
 <script defer src="cards.js"></script>
 <script defer src="rules.js"></script>
 <script defer src="game.js"></script>
+<script defer src="engine/feedback.js"></script>
+<script defer src="filing-moments.js"></script>
 <script defer src="ui.js"></script>
 </head>
 <body>
@@ -51,7 +54,6 @@
 
   <footer class="actions"><div class="footer-left"><button class="restart" type="button" id="restart"><span aria-hidden="true">↺</span> 最初から</button><span class="solo-label">SOLO · 架空の申告ゲーム</span></div><div class="main-actions"><div class="submit-slot"><span id="submitHint" class="submit-hint"></span><button class="submit" id="submit" type="button" aria-describedby="submitHint">申告を提出</button></div><button class="end" id="end" type="button">ターン終了 <span aria-hidden="true">→</span></button></div></footer>
 </main>
-<div class="delta-layer" id="delta" aria-hidden="true"></div>
 <p class="toast" id="toast" role="status"></p>
 <dialog id="modal" aria-labelledby="modalTitle"><div class="modal-shell"><header class="modal-bar"><span id="modalKicker">FILING DESK</span><button class="modal-x" type="button" aria-label="閉じる" id="modalClose">×</button></header><div id="modalBody"></div></div></dialog>
 <noscript>JavaScriptを有効にすると、確定申告カードバトルを遊べます。</noscript>

@@ -23,13 +23,22 @@ async function checkView(p,v) {
   const cards=await p.locator('#hand button[data-iid]').evaluateAll(a=>a.map(x=>x.dataset.iid));
   assert.deepEqual(cards,v.hand.map(c=>String(c.iid)),'hand order/identity mismatch');
   assert.equal(await p.locator('#submit').isEnabled(),!!v.canSubmit&&!v.choice&&!v.result,'submission availability mismatch');
-  if(!v.result){assert.equal(await p.locator('#resultSummary, #filingRecap').count(),0,'result-only information must not be mounted');}
+  if(!v.result){
+    assert.equal(await p.locator('#resultSummary, #filingRecap, #closingBeat').count(),0,'result-only information must not be mounted');
+    const live=await p.locator('.cb-feedback-live').textContent();
+    assert.doesNotMatch(live,/疑惑度[：: 　±＋－]*[0-9０-９]|suspicion|stopUsed|risk[.:]/i);
+    const labels=await p.locator('.cb-feedback__label').allTextContents();
+    assert(labels.every(x=>['進捗 (%)','還付見込み (点)','精神力'].includes(x)));
+  }
 }
 async function issue(p,m,method,arg) {
   const v=m.getView();
+  const played=(method==='play'||method==='clear')?v.hand.find(c=>c.iid===arg):null;
   if(method==='play'||method==='clear'){
     const c=p.locator(`#hand button[data-iid="${String(arg)}"]`);
-    await c.click();assert(await p.locator('#activate').isEnabled(),'legal card action disabled');await p.locator('#activate').click();
+    await c.click();assert(await p.locator('#activate').isEnabled(),'legal card action disabled');
+    if(v.canSubmit&&played.category==='A')assert.match(await p.locator('#modal .wager-tip').innerText(),new RegExp('いま提出すれば還付'+v.refund+'点'));
+    await p.locator('#activate').click();
   }else if(method==='discard'){
     await p.locator(`#hand button[data-iid="${String(arg)}"]`).click();
     assert(await p.locator('#discard-card').isEnabled(),'discard disabled');await p.locator('#discard-card').click();
@@ -41,7 +50,25 @@ async function issue(p,m,method,arg) {
     await p.locator('#end').click();if(v.days===1)await p.locator('#confirmEnd').click();
   }
   const out=arg===undefined?m[method]():m[method](arg);assert(out.ok,out.reason);
-  await checkView(p,m.getView());
+  const next=m.getView();await checkView(p,next);
+  if(!v.canSubmit&&next.canSubmit&&!next.result&&!next.choice){
+    assert.match(await p.locator('.cb-feedback__title').textContent(),/提出できる/);
+    assert.match(await p.locator('.cb-feedback-live').textContent(),new RegExp('還付'+next.refund+'点を確定'));
+    assert.equal(await p.locator('.cb-feedback').getAttribute('data-motion'),'false');
+    const accessible=await p.locator('.cb-feedback').evaluate(el=>{
+      const r=el.getBoundingClientRect(),st=window.getComputedStyle(el);
+      const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      return !el.hidden&&st.pointerEvents==='none'&&r.width>0&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&
+        !['#submit','#end','#hand button'].some(s=>[...document.querySelectorAll(s)].some(x=>overlaps(r,x.getBoundingClientRect())));
+    });assert(accessible,'the two choices and hand must remain visible with the receipt');
+    await snap(p,'filing-choice-'+p.viewportSize().width);
+  }else if(v.canSubmit&&next.canSubmit&&v.refund!==next.refund&&!next.result){
+    assert.doesNotMatch(await p.locator('.cb-feedback-live').innerText(),new RegExp('還付'+v.refund+'点を確定'));
+  }
+  if(next.result){
+    assert(await p.locator('#closingBeat').isVisible());
+    assert.equal(await p.locator('.cb-feedback-live').textContent(),'');
+  }
 }
 async function resolveChoice(p,m) {
   if(m.getView().choice)await issue(p,m,'respond','proof');
@@ -118,6 +145,7 @@ async function safeWin(p,m) {
        if(i<days.length-1)await issue(p,m,'endTurn');
      }
      assert.equal(m.getView().result.ending,'audit');
+     assert.match(await p.locator('#closingBeat').innerText(),/《.+?》の処理後、税務調査に。還付見込み29点/);
      const recap=await p.locator('#filingRecap').innerText();
      assert.match(recap,/8日目。あの時点で提出なら20点。/);
      assert.match(recap,/実際の獲得は0点（−20点）/);

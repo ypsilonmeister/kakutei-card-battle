@@ -92,3 +92,8 @@ dialog{background:var(--form-paper);border-color:var(--rule)}
   .dispatch-copy::after,.signals::after{display:none}
   .signals{box-shadow:none}
 }
+
+/* The engine owns feedback layout and motion. This desk uses paper and stamp ink. */
+.cb-feedback{--cb-feedback-bg:#fff5df;--cb-feedback-ink:#33291c;--cb-feedback-good:#356144;--cb-feedback-neutral:#79624e;--cb-feedback-warning:#9f472c;--cb-feedback-top:clamp(4.5rem,23vh,13rem)}
+.cb-feedback__title,.wager-tip strong{font-family:serif}
+.wager-tip{border-inline-start:3px solid #9f472c}
