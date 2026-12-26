@@ -298,7 +298,10 @@
   }
   function newGame(){
     try{
-      game=window.Kakutei.createGame(nowSeed());closingBeat=null;feedback.clear();close();render();
+      game=window.Kakutei.createGame(nowSeed());closingBeat=null;feedback.clear();close();
+      // close events are queued: remove the previous return's private recap
+      // before painting the first turn, not on the next browser frame.
+      body.replaceChildren();render();
       if(view.choice)choiceDialog();
     }catch(e){
       console.error('Game initialization failed',e);show('error','FILING DESK ／ 読込エラー');body.append(hd('対戦を準備できませんでした'),el('p','modal-copy','ゲームのファイルが揃っているか確認して、ページを再読み込みしてください。'),actions(btn('再読み込み',()=>location.reload())));
