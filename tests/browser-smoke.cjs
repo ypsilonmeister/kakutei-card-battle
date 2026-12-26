@@ -21,12 +21,12 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Content-Type',mime[path.extname(file)]);fs.createReadStream(file).pipe(res);
 });
 const impact={C1:15,C2:20,C4:15,B2:10,Q1:8,Q2:8,Q3:8,F1:30,F2:10};
-async function start(browser,width,height,seed) {
+async function start(browser,width,height,seed,pack='classic') {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(n=>{window.crypto.getRandomValues=a=>{a.fill(n);return a;};},seed);
-  await page.goto(source);await page.locator('#hand button').first().waitFor();
-  return {page,errors,model:createGame(seed)};
+  await page.goto(source+(pack==='classic'?'?pack=classic':''));await page.locator('#hand button').first().waitFor();
+  return {page,errors,model:createGame(seed,pack)};
 }
 async function checkView(p,v) {
   for(const [id,n] of [['days',v.days],['progress',v.progress],['refund',v.refund],['energy',v.energy]])
@@ -150,6 +150,29 @@ async function safeWin(p,m) {
      const {page:p,errors,model:m}=await start(browser,1363,936,1);const r=await safeWin(p,m);
      assert.equal(r.ending,'proper');await layout(p,1363,936);assert.deepEqual(errors,[]);await p.close();
    }
+   // Default shipped pack, actual natural draw: discard A1, work C1 before B5.
+   for(const [w,h] of [[360,740],[390,844],[1363,936]]){
+     const {page:p,errors,model:m}=await start(browser,w,h,2,'desk');
+     for(const [method,id] of [['play','E2'],['discard','A1'],['endTurn'],['play','C1'],['play','B5']]){
+       const c=m.getView().hand.find(c=>c.id===id);
+       if(id==='B5'){
+         assert.match(await p.locator('#hand [data-iid="'+c.iid+'"]').innerText(),/連携可/);
+         await p.locator('#hand [data-iid="'+c.iid+'"]').click();
+         assert.match(await p.locator('#modal').innerText(),/条件成立：入金を照合/);
+         await p.locator('#modalClose').click();
+       }
+       await issue(p,m,method,c?.iid);
+     }
+     assert.equal(await p.locator('#deskMoment .cb-moment__title').textContent(),'入金を照合');
+     assert.equal(await p.locator('#deskMoment .cb-moment').getAttribute('data-motion'),'false');
+     assert.equal(await p.locator('#filingBeat .cb-feedback:visible').count(),0);
+     await layout(p,w,h);assert(await p.locator('#deskMoment .cb-moment').evaluate(e=>{
+       const a=e.getBoundingClientRect();return document.elementsFromPoint(a.left+4,a.top+4).every(x=>!x.closest('#hand,#end,#submit'))&&
+       [...document.querySelectorAll('#hand button,#end,#submit')].every(x=>{const b=x.getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom||a.right<=b.left||a.left>=b.right;});}));
+     await snap(p,'desk-combo-'+w);
+     const r=await safeWin(p,m);assert(r.ending);console.log('desk pack '+w+': '+r.ending+', refund '+r.refund);
+     assert.deepEqual(errors,[]);await p.close();
+   }
    // Seed 3: the queue on day 4 expires the following morning.
    {
      const {page:p,errors,model:m}=await start(browser,390,844,3);
@@ -164,7 +187,7 @@ async function safeWin(p,m) {
      await p.locator('#modalClose').click();await issue(p,m,'play',c.iid);
      await p.locator('#log').click();assert.match(await p.locator('#modal').innerText(),/行列の追加コストを解除/);
      const loaded=await p.evaluate(()=>new Set(performance.getEntriesByType('resource').map(x=>x.name).filter(x=>x.includes('/assets/cards/')&&x.endsWith('.svg'))).size);
-     assert.equal(loaded,36);assert.deepEqual(errors,[]);await p.close();
+     assert.equal(loaded,42);assert.deepEqual(errors,[]);await p.close();
    }
    // Repeatable first-filing wager: seed 1 can bank 20 on day 8, but this
    // route plays on and is audited on day 10 with an estimate of 29.

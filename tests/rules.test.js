@@ -15,7 +15,7 @@ function fixture(opts={}){
 }
 function walkTo(g,n){for(let i=1;i<n;i++){if(g.getView().choice)g.respond('hold');assert(g.endTurn().ok);}}
 test('cards A–H and Q: all distinct, deck contains every intended definition and every asset key is relative',()=>{
-  assert.equal(Object.keys(defs).length,36);
+  assert.equal(Object.keys(defs).length,42);
   const r=R.makeRules(),ids=new Set([...r.deck,...r.environmentDeck,'C1','A1']);
   assert.deepEqual(ids,new Set(Object.keys(defs)));
   for(const [id,c] of Object.entries(defs)){assert.equal(c.art,'assets/cards/'+id+'.svg');assert(c.cost.amount>=0&&c.description&&c.flavor);}
@@ -100,7 +100,7 @@ test('daily refill, capped base energy, ephemeral walk, agency fallback, one-tim
 });
 test('all five outcomes are reachable through public actions alone on the shipped seeded deck',()=>{
  const {run}=require('../scripts/simulate.cjs');
- const cases=[[1,'safe','proper'],[4,'blue','blue'],[3,'risk','risky'],[72,'blue','audit'],[6,'safe','deadline']];
+ const cases=[[1,'safe','proper'],[4,'blue','blue'],[1,'risk','risky'],[1,'blue','audit'],[2,'safe','deadline']];
  for(const [seed,strategy,ending] of cases)assert.equal(run(seed,strategy).end,ending);
 });
 test('seven environment cards produce distinct effects, including last-two-days outage',()=>{
@@ -158,7 +158,7 @@ test('deadline compares to an earlier available filing only; future games do not
 test('seed 7: the same opening can bank 10 on day 7 or collect 32 on day 11',()=>{
   const days=['C1','Q2','C4','C1 A2 D4','C2 Q1','A1 A6 D3','C2 A4 D2 A5 A1','E1 E2 B2 F2 D1','proof A3 A5','A1 B3 E3 G3 -F1'];
   for(const early of [true,false]){
-    const game=K.createGame(7);
+    const game=K.createGame(7,'classic');
     for(const day of days){
       for(const id of day.split(' ')){
         const v=game.getView();
@@ -209,4 +209,33 @@ test('根拠の手応えは新たな観測ではなく、経費の目安は疑�
   f.use('D3');assert.equal(f.v().lastEvidence,'');assert.match(f.v().signals.at(-1),/相談/);
  }
  assert.deepEqual(values[0],values[1]);assert.deepEqual(values[1],values[2]);
+});
+test('six variants occupy existing duplicate slots; color keys, morning events, seeded opening and tutor unchanged',()=>{
+ const classic=R.makeRules('classic'),now=R.makeRules();assert.deepEqual(now.environmentDeck,classic.environmentDeck);assert.equal(classic.deck.length,now.deck.length);
+ let different=0;classic.deck.forEach((id,i)=>{const next=now.deck[i];if(id!==next){different++;assert.equal(defs[next].slot,id);}});
+ assert.equal(different,6);
+ for(const d of Object.values(defs)){const pile=[...now.deck,...now.environmentDeck,'C1','A1'];assert.equal(pile.filter(x=>x===d.id).length,d.copies,d.id);}assert.deepEqual(now.deck.filter(x=>x[0]==='Q'),classic.deck.filter(x=>x[0]==='Q'));
+ for(let s=0;s<20;s++)assert.deepEqual(K.createGame(s).getView().hand.map(x=>defs[x.id].slot||x.id),K.createGame(s,'classic').getView().hand.map(x=>x.id));
+});
+test('hold index across days and duplicates; deduction receipt chains with matched income, then real capped ledger gain',()=>{
+ const f=fixture();f.set('energy',20);f.use('Q1');f.use('C5');f.game.endTurn();f.set('energy',20);f.use('Q1');assert.equal(f.get('indexTab'),1);
+ f.use('Q2');assert.equal(f.get('indexTab'),0);assert.equal(f.get('receipt_index'),1);
+ f.use('D5');f.use('C1');f.use('B5');assert.equal(f.get('refund'),6);assert.equal(f.get('receipt_match'),1);assert.equal(f.get('receipt_red'),1);
+ const a=f.get('progress');f.give('G3');f.use('C6');assert.equal(f.get('progress')-a,10);assert.equal(f.get('receipt_proofread'),1);
+ f.set('progress',100);f.set('energy',20);f.use('B2');f.use('C6');assert.equal(f.get('receipt_proofread'),1); // no false applause at cap
+ f.use('B2');f.game.endTurn();f.set('energy',10);f.use('C6');assert.equal(f.get('receipt_proofread'),1);
+});
+test('sandglass needs an actual card drawn; urgency starts on day 10, not 9',()=>{
+ const f=fixture({deck:['D1']});f.set('energy',10);f.use('E4');assert.equal(f.get('receipt_sand'),0);
+ const spare=f.give('C6');assert(f.game.discard(spare).ok);f.use('E4');assert.equal(f.get('receipt_sand'),1);f.use('E4');assert.equal(f.get('receipt_sand'),1);
+ walkTo(f.game,9);f.use('A7');assert.equal(f.get('refund'),2);f.game.endTurn();f.use('A7');assert.equal(f.get('refund'),6);assert.equal(f.get('receipt_late'),1);
+});
+test('receipt conditions and public forecasts do not change with the unobserved suspicion number',()=>{
+ let ref;
+ for(const hidden of [0,10,23,50,98]){
+  const f=fixture();f.set('energy',20);f.set('suspicion',hidden);f.use('D5');f.use('C5');f.give('B5');const c=f.v().hand.find(c=>c.id==='B5');
+  if(ref)assert.deepEqual([c.comboNotes,c.forecast],ref);else ref=[c.comboNotes,c.forecast];
+  f.use('B5');assert.equal(f.v().log.filter(x=>x.kind==='combo').length,2);
+  assert(!/suspicion|stopUsed|"history"|"risk"/.test(JSON.stringify(f.v())));
+ }
 });

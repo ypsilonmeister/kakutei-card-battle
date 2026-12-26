@@ -2,7 +2,7 @@
 // Win/audit/score by machine policy, public view only. Not human win rates.
 // usage: node scripts/balance.cjs [games]
 const {createGame}=require('../game.js');
-const impact={C1:15,C2:20,C4:15,B2:10,Q1:8,Q2:8,Q3:8,F1:30,F2:10};
+const impact=c=>{const p=c.forecast.find(x=>x.label==='進捗 (%)');return p?p.after-p.before:0;};
 const BAND={'静かな机':0,'税務署からのお尋ね':1,'書類の提出依頼':2,'調査目前の空気':3};
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const lastBand=v=>{const s=v.signals.at(-1);if(!s)return 0;return BAND[s.split('：')[1]]??0;};
@@ -32,8 +32,8 @@ function run(seed,o){
       let n=10;
       if(cat==='A')n=o.reckless?100:20+(id==='A6'?3:0);
       if(cat==='B')n=30;
-      if(v.progress<100)n+=(impact[id]||0)*3; else if(id==='C1'||id==='C2')n=5;
-      if(id==='E1'||id==='E2')n=200;
+      if(v.progress<100)n+=impact(c)*3; else if(id==='C1'||id==='C2')n=5;
+      if(id==='E1'||id==='E2'||id==='E4')n=200;
       if(id==='D1')n=v.hand.some(x=>x.category==='A')&&!stop?150:12;
       if(id==='D4')n=160;
       if(id==='F1'){ if(!(o.stopAt!==undefined&&lastBand(v)>=2))continue; n=170; }

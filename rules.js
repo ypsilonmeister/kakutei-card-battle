@@ -48,16 +48,46 @@
     if(nextCost(g,d)>r('energy'))return '精神力があと'+(nextCost(g,d)-r('energy'))+'必要です';
     return '';
   }
+  // Public-only conditions. The preview and resolver share this calculation;
+  // true trigger records are written only when a bonus actually lands.
+  const receipts={
+    index:['見出しから青色へ','見出しを使い、新しい青色条件の進捗に加算。'],
+    match:['入金を照合','整理の直後に入金通知の数字が揃った。'],
+    proofread:['左右一致','控除の直後に見開きを検算。進捗に上乗せ。'],
+    red:['朱筆の拾い上げ','付箋のついた控除に還付を加算。'],
+    sand:['空いた机にもう一枚','片づけのあと、砂時計で実際に1枚引いた。'],
+    late:['終電精算','残り3日以内の撤収費を上積み。']
+  };
+  function combo(g,d){
+    const s=k=>stat(g,k);
+    return {index:d.category==='Q'&&!s(d.id)&&!!s('indexTab'),
+      red:d.category==='B'&&!!s('redTab'),match:d.id==='B5'&&!!s('wasC'),
+      proofread:d.id==='C6'&&!!s('wasB'),late:d.id==='A7'&&remaining(g)<=3,
+      sand:d.id==='E4'&&!!s('discardUsed')&&g.currentPlayer().zones.deck.length>0};
+  }
+  function delta(g,d,mods){
+    const fade=d.category==='C'&&has(g,'G3');
+    const total=(d.progress||0)+(mods.index?6:0)+(mods.match?6:0)+(mods.proofread?10:0);
+    return {prog:fade?Math.floor(total/2):total,
+      refund:(d.refund||0)+(mods.red?2:0)+(mods.match?2:0)+(mods.late?2:0)+(d.category==='B'&&stat(g,'taxNews')?1:0)};
+  }
   function workCard(g,ctx,eff){
     const d=defs[eff.id],id=d.id,p=ctx.actor;
     const prev=stat(g,'lastExpense');set(g,'lastExpense',0);
     if(d.category==='C'&&stat(g,'queue'))add(g,'energy',-1);
-    let prog=d.progress||0, refund=d.refund||0;
+    const mods=combo(g,d),{prog,refund}=delta(g,d,mods),p0=stat(g,'progress'),r0=stat(g,'refund');
+    const landed={}; // A capped bonus that changes nothing is not celebrated.
+    for(const k of Object.keys(mods))if(mods[k]&&k!=='sand'){
+      const plain=delta(g,d,{...mods,[k]:false});
+      landed[k]=Math.min(100,p0+prog)>Math.min(100,p0+plain.prog)||Math.min(9999,r0+refund)>Math.min(9999,r0+plain.refund);
+    }
+    if(mods.index)set(g,'indexTab',0);if(mods.red)set(g,'redTab',0);
+    set(g,'wasC',Number(d.category==='C'));set(g,'wasB',Number(d.category==='B'));
     if(d.category==='C'&&prog){
       take(g,'hand','discard',c=>c.defId==='C3');
-      if(take(g,'hand','discard',c=>c.defId==='G3'))prog=Math.floor(prog/2);
+      take(g,'hand','discard',c=>c.defId==='G3');
     }
-    if(d.category==='B'&&stat(g,'taxNews')){refund+=1;set(g,'taxNews',0);}
+    if(d.category==='B'&&stat(g,'taxNews'))set(g,'taxNews',0);
     if(prog)add(g,'progress',prog);if(refund)add(g,'refund',refund);
     if(d.risk){
       let n=randint(g,...d.risk);
@@ -81,6 +111,11 @@
       case 'D1':risk(g,-4);set(g,'memo',1);break;
       case 'D2':risk(g,-9);break;
       case 'D4':risk(g,-prev);break;
+      case 'C5':set(g,'indexTab',1);break;
+      case 'D5':risk(g,-4);set(g,'redTab',1);break;
+      case 'E4':add(g,'energy',1);
+        if(mods.sand){const n=hand(g).length;boundedDraw(g,1);landed.sand=hand(g).length>n;}
+        break;
       case 'E1':add(g,'energy',1);break;
       case 'E2':set(g,'walk',1);boundedDraw(g,1);break;
       case 'E3':add(g,'energy',3);break;
@@ -92,6 +127,7 @@
       }
       case 'F2':set(g,'eGuard',1);break;
     }
+    for(const k of Object.keys(landed))if(landed[k])add(g,'receipt_'+k,1);
   }
   // One non-accident card a day may be put away unused, so a hand full of
   // expense slips no longer forces the player to gamble or stall.
@@ -139,14 +175,17 @@
     else risk(g,4);
     return '';
   }
-  function makeRules(){
+  function makeRules(pack='desk'){
     const deck=[],environmentDeck=[];
     for (const d of Object.values(defs)) {
-      const n=d.copies-(d.id==='C1'||d.id==='A1'?1:0);
-      for(let i=0;i<n;i++)(d.category==='H'?environmentDeck:deck).push(d.id);
+      if(d.slot)continue;
+      const variant=Object.values(defs).find(x=>x.slot===d.id);
+      const n=d.copies+(variant?variant.copies:0)-(d.id==='C1'||d.id==='A1'?1:0);
+      for(let i=0;i<n;i++)(d.category==='H'?environmentDeck:deck).push(i===0&&pack!=='classic'&&variant?variant.id:d.id);
     }
     const defsR={energy:[0,20],energyMax:[0,10],progress:[0,100],refund:[0,9999],firstFilingDay:[0,DAYS],firstFilingRefund:[0,9999],suspicion:[0,100],lastExpense:[0,100]};
-    for(const k of ['submitted','deadline','blue','Q1','Q2','Q3','stopUsed','memo','expenseLock','eGuard','walk','queue','taxNews','outage','inquiry','searched','discardUsed'])defsR[k]=[0,1];
+    for(const k of ['submitted','deadline','blue','Q1','Q2','Q3','stopUsed','memo','expenseLock','eGuard','walk','queue','taxNews','outage','inquiry','searched','discardUsed','indexTab','redTab','wasC','wasB'])defsR[k]=[0,1];
+    for(const k of Object.keys(receipts))defsR['receipt_'+k]=[0,64];
     return {
       resources:Object.entries(defsR).map(([id,[min,max]])=>({id,min,max,initial:0,scope:'player'})),
       playerZones:['deck','hand','field','discard','buffer'],environmentZones:['deck','discard'],
@@ -159,7 +198,7 @@
         if(g.state.turn===1){g.giveCard(p.id,'C1','hand');g.giveCard(p.id,'A1','hand');}
         else {while(take(g,'hand','discard',c=>c.defId==='G2')){/* one-day accident */}boundedDraw(g,5-hand(g).length);}
         const cap=Math.min(10,g.state.turn+1+stat(g,'walk'));
-        for(const k of ['walk','queue','outage','inquiry','lastExpense','discardUsed'])set(g,k,0);
+        for(const k of ['walk','queue','outage','inquiry','lastExpense','discardUsed','wasB','wasC'])set(g,k,0);
         set(g,'energyMax',cap);set(g,'energy',cap);
       }},
       winConditions:[
@@ -169,7 +208,7 @@
       ]
     };
   }
-  const lib={makeRules,stat,set,add,band,LABELS,BANDS,DAYS,remaining,risk,nextCost,liveReason,submitReason,evidence,respond,discard,discardReason};
+  const lib={combo,delta,receipts,makeRules,stat,set,add,band,LABELS,BANDS,DAYS,remaining,risk,nextCost,liveReason,submitReason,evidence,respond,discard,discardReason};
   if(typeof module!=='undefined'&&module.exports)module.exports=lib;
   global.KakuteiRules=lib;
 })(typeof window!=='undefined'?window:globalThis);

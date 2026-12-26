@@ -7,6 +7,7 @@
 <title>確定申告カードバトル｜申告室 四号卓</title>
 <link rel="stylesheet" href="engine/feedback.css">
 <link rel="stylesheet" href="engine/readout.css">
+<link rel="stylesheet" href="engine/moment.css">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="theme.css">
 <script defer src="engine/engine.js"></script>
@@ -15,6 +16,7 @@
 <script defer src="game.js"></script>
 <script defer src="engine/readout.js"></script>
 <script defer src="engine/feedback.js"></script>
+<script defer src="engine/moment.js"></script>
 <script defer src="filing-moments.js"></script>
 <script defer src="ui.js"></script>
 </head>
@@ -45,7 +47,7 @@
     <aside class="signals"><p class="section-eyebrow"><i></i> 通知の控え</p><h3>直近の観測</h3><div class="signal-entry"><p class="signal-copy" id="signal" role="status">まだ知らせはありません。</p><p id="evidenceReceipt" hidden></p></div><div class="signal-foot"><span class="round-mark">秘</span> 直近の観測。現在値ではありません</div></aside>
   </section>
 
-  <section class="stage" aria-label="直近の動き"><div class="stage-turn"><span>日目</span><b id="turn">01</b></div><div class="stage-copy"><div id="filingBeat"></div><p class="stage-eyebrow">収支メモ</p><p class="headline" id="headline" aria-live="polite">開局の準備中…</p><p class="stage-recent" id="recent"></p></div><button type="button" class="log-link" id="choiceOpen" hidden>返答する</button><button class="log-link" type="button" id="log">履歴 <span aria-hidden="true">↗</span></button></section>
+  <section class="stage" aria-label="直近の動き"><div class="stage-turn"><span>日目</span><b id="turn">01</b></div><div class="stage-copy"><div id="deskMoment"></div><div id="filingBeat"></div><p class="stage-eyebrow">収支メモ</p><p class="headline" id="headline" aria-live="polite">開局の準備中…</p><p class="stage-recent" id="recent"></p></div><button type="button" class="log-link" id="choiceOpen" hidden>返答する</button><button class="log-link" type="button" id="log">履歴 <span aria-hidden="true">↗</span></button></section>
 
   <section class="workspace" aria-label="プレイヤーの作業机">
     <div class="player-strip"><span class="portrait"><img src="assets/characters/taxpayer.svg" alt=""><span>私</span></span><div class="player-name"><p class="section-eyebrow">申告者</p><h3>個人事業主 <span id="filing">白色申告</span></h3></div>
